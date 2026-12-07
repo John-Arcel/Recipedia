@@ -1,0 +1,67 @@
+@page "/settings"
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ToastService Toast
+
+<PageTitle>Settings — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="max-w-2xl space-y-8">
+        <div class="border-b border-sand pb-5">
+            <p class="text-xs uppercase tracking-widest text-olive font-medium">Account</p>
+            <h1 class="mt-1.5 font-serif text-3xl font-semibold">Settings</h1>
+        </div>
+
+        <section class="bg-white border border-sand rounded-xl p-6 space-y-4">
+            <h2 class="font-serif text-xl font-semibold">Profile Details</h2>
+            <div>
+                <label class="block text-sm font-medium mb-1">Display Name</label>
+                <input type="text" @bind="_name" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">Email Address</label>
+                <input type="email" disabled value="@Auth.CurrentSession?.Email" class="w-full px-3.5 py-2 text-sm bg-cream border border-sand rounded-lg text-umber" />
+            </div>
+            <button type="button" @onclick="UpdateProfile" disabled="@_saving" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                @(_saving ? "Saving..." : "Update Profile")
+            </button>
+        </section>
+
+        <section class="bg-white border border-sand rounded-xl p-6 flex items-center justify-between gap-4">
+            <div>
+                <h2 class="font-serif text-lg font-semibold">Session</h2>
+                <p class="text-sm text-umber">Sign out of Recipedia on this browser.</p>
+            </div>
+            <button type="button" @onclick="SignOut" class="px-4 py-2 text-sm font-medium bg-cream hover:bg-sand rounded-lg">
+                Sign Out
+            </button>
+        </section>
+    </div>
+</AuthGuard>
+
+@code {
+    private string _name = string.Empty;
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        _name = Auth.CurrentSession?.Name ?? string.Empty;
+    }
+
+    private async Task UpdateProfile()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return;
+        _saving = true;
+        var (ok, err) = await Auth.UpdateProfileNameAsync(_name);
+        _saving = false;
+        if (ok) Toast.ShowSuccess("Profile updated.");
+        else Toast.ShowError(err ?? "Unable to update profile.");
+    }
+
+    private async Task SignOut()
+    {
+        await Auth.LogoutAsync();
+        Toast.ShowSuccess("Signed out.");
+        Nav.NavigateTo("/");
+    }
+}

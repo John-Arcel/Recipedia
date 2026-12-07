@@ -1,0 +1,224 @@
+@page "/inventory"
+@inject AuthService Auth
+@inject InventoryService InventorySvc
+@inject ToastService Toast
+
+<PageTitle>Kitchen Inventory — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="space-y-7">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-sand pb-6">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-olive font-medium">Pantry &amp; Fridge</p>
+                <h1 class="mt-1.5 font-serif text-3xl font-semibold">Kitchen Inventory</h1>
+                <p class="mt-1.5 text-sm text-umber">Manage ingredients on hand for accurate What I Have recipe matching.</p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                @if (_items.Count > 0)
+                {
+                    <a href="/discover?whatihave=true" class="px-4 py-2.5 text-sm font-medium bg-cream hover:bg-sand border border-sand rounded-lg">
+                        See What I Can Cook
+                    </a>
+                }
+                <button type="button" @onclick="OpenAdd" class="px-4 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                    Add Ingredient
+                </button>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <input type="search" @bind="_search" @bind:event="oninput" placeholder="Search kitchen ingredients..."
+                   class="max-w-md w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg" />
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button" @onclick='() => _category = "All"'
+                        class="px-3 py-1.5 text-xs font-medium rounded-lg @(_category == "All" ? "bg-charcoal text-white" : "bg-white border border-sand text-umber")">
+                    All (@_items.Count)
+                </button>
+                @foreach (var cat in InventoryTaxonomy.Categories)
+                {
+                    var count = _items.Count(i => i.Category == cat);
+                    <button type="button" @onclick="() => _category = cat"
+                            class="px-3 py-1.5 text-xs font-medium rounded-lg @(_category == cat ? "bg-charcoal text-white" : "bg-white border border-sand text-umber")">
+                        @cat @(count > 0 ? $"({count})" : "")
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (_loading)
+        {
+            <p class="text-sm text-umber">Loading kitchen inventory...</p>
+        }
+        else if (_items.Count == 0)
+        {
+            <div class="bg-white border border-sand rounded-xl p-10 text-center">
+                <h3 class="font-serif text-xl font-semibold">Your kitchen inventory is empty</h3>
+                <p class="mt-2 text-sm text-umber">Add ingredients currently in your kitchen to unlock What I Have.</p>
+                <button type="button" @onclick="OpenAdd" class="mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">
+                    Add First Ingredient
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="space-y-8">
+                @foreach (var group in FilteredItems.GroupBy(i => i.Category))
+                {
+                    <section>
+                        <h2 class="font-serif text-xl font-semibold mb-3">@group.Key</h2>
+                        <div class="bg-white border border-sand rounded-xl divide-y divide-sand">
+                            @foreach (var item in group)
+                            {
+                                <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <p class="text-sm font-medium text-charcoal">@item.IngredientName</p>
+                                        <p class="text-xs text-umber">Updated @item.UpdatedAt.ToLocalTime().ToString("d")</p>
+                                    </div>
+                                    <div class="flex items-center gap-4">
+                                        <div class="flex items-center gap-2">
+                                            <button type="button" @onclick="() => AdjustQty(item, -1)" class="w-8 h-8 rounded-lg bg-cream hover:bg-sand text-sm">-</button>
+                                            <span class="min-w-[80px] text-center text-sm font-mono tabular-nums">@item.Quantity @item.Unit</span>
+                                            <button type="button" @onclick="() => AdjustQty(item, 1)" class="w-8 h-8 rounded-lg bg-cream hover:bg-sand text-sm">+</button>
+                                        </div>
+                                        <button type="button" @onclick="() => OpenEdit(item)" class="text-xs text-umber hover:text-charcoal">Edit</button>
+                                        <button type="button" @onclick="() => _deleteTarget = item" class="text-xs text-terracotta hover:underline">Delete</button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_modalOpen)
+    {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/45 px-4">
+            <div class="bg-ivory border border-sand rounded-xl max-w-md w-full p-6 shadow-lg">
+                <h3 class="font-serif text-xl font-semibold">@(_editing is null ? "Add Ingredient" : "Edit Ingredient")</h3>
+                <div class="mt-4 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Ingredient Name</label>
+                        <input type="text" @bind="_form.IngredientName" class="w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Quantity</label>
+                            <input type="number" step="any" min="0.01" @bind="_form.Quantity" class="w-full px-3.5 py-2 text-sm font-mono bg-white border border-sand rounded-lg" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Unit</label>
+                            <input type="text" @bind="_form.Unit" class="w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Category</label>
+                        <select @bind="_form.Category" class="w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg">
+                            @foreach (var c in InventoryTaxonomy.Categories)
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @onclick="() => _modalOpen = false" class="px-4 py-2 text-sm bg-cream rounded-lg">Cancel</button>
+                        <button type="button" @onclick="SaveItem" class="px-5 py-2 text-sm font-medium text-white bg-olive rounded-lg">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <ConfirmDialog Open="@(_deleteTarget is not null)"
+                   Title="Remove ingredient?"
+                   Message="@($"Remove {_deleteTarget?.IngredientName} from your kitchen inventory?")"
+                   ConfirmLabel="Remove"
+                   OnCancel="() => _deleteTarget = null"
+                   OnConfirm="ConfirmDelete" />
+</AuthGuard>
+
+@code {
+    private List<KitchenInventoryItem> _items = [];
+    private string _search = string.Empty;
+    private string _category = "All";
+    private bool _loading = true;
+    private bool _modalOpen;
+    private KitchenInventoryItem? _editing;
+    private KitchenInventoryItem? _deleteTarget;
+    private KitchenInventoryItem _form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) return;
+        _items = await InventorySvc.GetInventoryAsync();
+        _loading = false;
+    }
+
+    private IEnumerable<KitchenInventoryItem> FilteredItems => _items.Where(i =>
+        (_category == "All" || i.Category == _category) &&
+        (string.IsNullOrWhiteSpace(_search) || i.IngredientName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private void OpenAdd()
+    {
+        _editing = null;
+        _form = new KitchenInventoryItem { Quantity = 1, Unit = "pieces", Category = "Vegetables" };
+        _modalOpen = true;
+    }
+
+    private void OpenEdit(KitchenInventoryItem item)
+    {
+        _editing = item;
+        _form = new KitchenInventoryItem
+        {
+            Id = item.Id,
+            IngredientName = item.IngredientName,
+            Quantity = item.Quantity,
+            Unit = item.Unit,
+            Category = item.Category
+        };
+        _modalOpen = true;
+    }
+
+    private async Task SaveItem()
+    {
+        if (string.IsNullOrWhiteSpace(_form.IngredientName) || _form.Quantity <= 0) return;
+
+        if (_editing is null)
+        {
+            var created = await InventorySvc.AddItemAsync(_form);
+            _items.Add(created);
+            Toast.ShowSuccess($"Added {created.IngredientName}.");
+        }
+        else
+        {
+            await InventorySvc.UpdateItemAsync(_form);
+            var idx = _items.FindIndex(x => x.Id == _form.Id);
+            if (idx >= 0) _items[idx] = _form;
+            Toast.ShowSuccess($"Updated {_form.IngredientName}.");
+        }
+        _modalOpen = false;
+    }
+
+    private async Task AdjustQty(KitchenInventoryItem item, decimal delta)
+    {
+        var next = item.Quantity + delta;
+        if (next <= 0)
+        {
+            _deleteTarget = item;
+            return;
+        }
+        item.Quantity = next;
+        await InventorySvc.UpdateItemAsync(item);
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (_deleteTarget is null) return;
+        await InventorySvc.DeleteItemAsync(_deleteTarget.Id);
+        _items.RemoveAll(i => i.Id == _deleteTarget.Id);
+        Toast.ShowSuccess("Ingredient removed.");
+        _deleteTarget = null;
+    }
+}

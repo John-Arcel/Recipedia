@@ -1,0 +1,89 @@
+@page "/login"
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ToastService Toast
+
+<PageTitle>Sign In — Recipedia</PageTitle>
+
+<div class="min-h-screen bg-ivory text-charcoal grid grid-cols-1 lg:grid-cols-12">
+    <div class="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-16">
+        <div>
+            <a href="/" class="text-sm text-umber hover:text-charcoal">Back to Recipedia</a>
+        </div>
+
+        <div class="max-w-md w-full mx-auto py-10">
+            <span class="font-serif text-2xl font-semibold">Recipedia</span>
+            <h1 class="mt-6 font-serif text-3xl font-semibold">Welcome back to your kitchen</h1>
+            <p class="mt-2 text-sm text-umber">Sign in with your email address and password.</p>
+
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="mt-5 px-4 py-3 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta">
+                    @_error
+                </div>
+            }
+
+            <EditForm Model="_model" OnValidSubmit="HandleSubmit" class="mt-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1.5">Email Address</label>
+                    <input type="email" required @bind="_model.Email" placeholder="you@example.com"
+                           class="w-full px-3.5 py-2.5 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1.5">Password</label>
+                    <input type="password" required @bind="_model.Password" placeholder="Your password"
+                           class="w-full px-3.5 py-2.5 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
+                </div>
+                <button type="submit" disabled="@_submitting"
+                        class="w-full py-2.5 px-4 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60">
+                    @(_submitting ? "Signing in..." : "Sign In")
+                </button>
+            </EditForm>
+
+            <p class="mt-6 text-sm text-umber text-center">
+                Don't have a cookbook yet?
+                <a href="/register" class="font-medium text-olive hover:underline">Get Started</a>
+            </p>
+        </div>
+
+        <p class="text-xs text-umber">Your recipes and kitchen inventory stay private to your account.</p>
+    </div>
+
+    <div class="hidden lg:block lg:col-span-6 relative bg-cream border-l border-sand">
+        <img src="images/recipe_shakshuka_skillet.jpg" alt="Cast-iron skillet shakshuka" class="w-full h-full object-cover" />
+    </div>
+</div>
+
+@code {
+    private readonly LoginFormModel _model = new();
+    private string? _error;
+    private bool _submitting;
+
+    protected override void OnInitialized()
+    {
+        if (Auth.IsAuthenticated) Nav.NavigateTo("/overview", replace: true);
+    }
+
+    private async Task HandleSubmit()
+    {
+        _error = null;
+        _submitting = true;
+        var (ok, err) = await Auth.LoginAsync(_model.Email, _model.Password);
+        _submitting = false;
+
+        if (!ok)
+        {
+            _error = err ?? "Sign in failed.";
+            return;
+        }
+
+        Toast.ShowSuccess("Welcome back to Recipedia.");
+        Nav.NavigateTo("/overview");
+    }
+
+    private sealed class LoginFormModel
+    {
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

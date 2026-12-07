@@ -1,0 +1,212 @@
+@page "/recipes/{Id}"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject FavoriteService Favorites
+@inject IngredientMatcherService Matcher
+@inject NavigationManager Nav
+@inject ToastService Toast
+
+<PageTitle>@(_recipe?.Title ?? "Recipe") — Recipedia</PageTitle>
+
+<div class="max-w-5xl mx-auto px-6 py-8 space-y-10">
+    @if (_loading)
+    {
+        <p class="text-sm text-umber">Loading recipe...</p>
+    }
+    else if (_recipe is null)
+    {
+        <div class="bg-white border border-sand rounded-xl p-10 text-center">
+            <h1 class="font-serif text-2xl font-semibold">Recipe not found</h1>
+            <a href="/discover" class="inline-block mt-4 px-4 py-2 text-sm text-white bg-olive rounded-lg">Browse Recipes</a>
+        </div>
+    }
+    else
+    {
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <a href="/discover" class="text-sm text-umber hover:text-charcoal">Back to Recipes</a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                @if (Auth.IsAuthenticated)
+                {
+                    <button type="button" @onclick="ToggleFavorite" class="px-4 py-2 text-sm bg-white border border-sand rounded-lg">
+                        @(_recipe.IsFavorite ? "Favorited" : "Favorite")
+                    </button>
+                    @if (!_recipe.IsOwner)
+                    {
+                        <button type="button" @onclick="CloneRecipe" class="px-4 py-2 text-sm bg-cream border border-sand rounded-lg">
+                            Save to My Recipes
+                        </button>
+                    }
+                    else
+                    {
+                        <a href="/recipes/edit/@_recipe.Id" class="px-4 py-2 text-sm bg-white border border-sand rounded-lg">Edit</a>
+                        <button type="button" @onclick="() => _deleteConfirm = true" class="px-4 py-2 text-sm text-terracotta bg-white border border-sand rounded-lg">Delete</button>
+                    }
+                }
+                <a href="/cook/@_recipe.Id?servings=@_servings" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                    Start Cooking
+                </a>
+            </div>
+        </div>
+
+        <header class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div class="lg:col-span-7 aspect-[4/3] rounded-2xl overflow-hidden border border-sand bg-cream">
+                @if (!string.IsNullOrWhiteSpace(_recipe.ImageUrl))
+                {
+                    <img src="@_recipe.ImageUrl" alt="@_recipe.Title" class="w-full h-full object-cover" />
+                }
+            </div>
+            <div class="lg:col-span-5 flex flex-col justify-between">
+                <div>
+                    <p class="text-xs uppercase tracking-wider text-olive font-medium">@_recipe.Category · @_recipe.Difficulty</p>
+                    <h1 class="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-charcoal leading-tight">@_recipe.Title</h1>
+                    <p class="mt-4 text-base text-umber leading-relaxed">@_recipe.Description</p>
+                </div>
+                <div class="mt-8 pt-6 border-t border-sand grid grid-cols-2 gap-4 tabular-nums">
+                    <div>
+                        <p class="text-xs text-umber">Prep Time</p>
+                        <p class="font-mono text-base font-medium">@_recipe.PrepTime min</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-umber">Cook Time</p>
+                        <p class="font-mono text-base font-medium">@_recipe.CookTime min</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-umber">Total Time</p>
+                        <p class="font-mono text-base font-medium">@_recipe.TotalTime min</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-umber">@(_recipe.Calories.HasValue ? "Calories" : "Yield")</p>
+                        <p class="font-mono text-base font-medium">@(_recipe.Calories.HasValue ? $"{_recipe.Calories} kcal" : $"{_recipe.Servings} servings")</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-6 border-t border-sand">
+            <section class="lg:col-span-5 space-y-5">
+                <div class="flex items-center justify-between gap-4">
+                    <h2 class="font-serif text-2xl font-semibold">Ingredients</h2>
+                    <div class="flex items-center gap-2 bg-cream border border-sand rounded-lg px-2 py-1">
+                        <button type="button" @onclick="() => _servings = Math.Max(1, _servings - 1)" class="w-7 h-7 rounded hover:bg-sand">-</button>
+                        <span class="text-xs font-mono tabular-nums">@_servings servings</span>
+                        <button type="button" @onclick="() => _servings = Math.Min(50, _servings + 1)" class="w-7 h-7 rounded hover:bg-sand">+</button>
+                    </div>
+                </div>
+
+                @if (_servings != _recipe.Servings)
+                {
+                    <p class="text-xs text-olive">
+                        Scaled from @_recipe.Servings servings (saved recipe remains unchanged).
+                        <button type="button" @onclick="() => _servings = _recipe.Servings" class="underline ml-1">Reset</button>
+                    </p>
+                }
+
+                <ul class="bg-white border border-sand rounded-xl divide-y divide-sand">
+                    @for (int i = 0; i < _recipe.Ingredients.Count; i++)
+                    {
+                        var idx = i;
+                        var ing = _recipe.Ingredients[idx];
+                        var isChecked = _checked.Contains(idx);
+                        <li>
+                            <button type="button" @onclick="() => ToggleIng(idx)" class="w-full px-4 py-3.5 flex items-start gap-3 text-left hover:bg-ivory">
+                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-xs @(isChecked ? "bg-olive border-olive text-white" : "border-umber/40")">
+                                    @(isChecked ? "✓" : "")
+                                </span>
+                                <span class="text-sm @(isChecked ? "line-through text-umber" : "text-charcoal")">
+                                    <span class="font-mono font-medium tabular-nums">@Matcher.FormatScaledQuantity(ing.Quantity, ScaleFactor) @ing.Unit</span>
+                                    @ing.IngredientName
+                                    @if (ing.IsOptional)
+                                    {
+                                        <span class="text-xs text-umber">(optional)</span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="lg:col-span-7 space-y-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-serif text-2xl font-semibold">Preparation Steps</h2>
+                    <a href="/cook/@_recipe.Id?servings=@_servings" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                        Start Cooking
+                    </a>
+                </div>
+                <ol class="space-y-4">
+                    @foreach (var step in _recipe.Steps.OrderBy(s => s.StepNumber))
+                    {
+                        <li class="bg-white border border-sand rounded-xl p-5 flex gap-4">
+                            <span class="font-mono text-sm font-medium text-olive tabular-nums">@step.StepNumber.ToString("00").</span>
+                            <p class="text-base text-charcoal leading-relaxed">@step.Instruction</p>
+                        </li>
+                    }
+                </ol>
+            </section>
+        </div>
+
+        <ConfirmDialog Open="_deleteConfirm"
+                       Title="Delete recipe?"
+                       Message="@($"Are you sure you want to permanently delete {_recipe.Title}?")"
+                       ConfirmLabel="Delete Recipe"
+                       OnCancel="() => _deleteConfirm = false"
+                       OnConfirm="DeleteRecipe" />
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = string.Empty;
+
+    private Recipe? _recipe;
+    private int _servings = 4;
+    private readonly HashSet<int> _checked = [];
+    private bool _loading = true;
+    private bool _deleteConfirm;
+
+    private decimal ScaleFactor => _recipe is null || _recipe.Servings <= 0 ? 1m : (decimal)_servings / _recipe.Servings;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _recipe = await Recipes.GetRecipeByIdAsync(Id);
+        if (_recipe is not null)
+        {
+            _servings = _recipe.Servings;
+            if (Auth.IsAuthenticated)
+            {
+                var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
+                _recipe.IsFavorite = favIds.Contains(_recipe.Id);
+            }
+        }
+        _loading = false;
+    }
+
+    private void ToggleIng(int idx)
+    {
+        if (!_checked.Remove(idx)) _checked.Add(idx);
+    }
+
+    private async Task ToggleFavorite()
+    {
+        if (_recipe is null) return;
+        if (_recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(_recipe.Id);
+        else await Favorites.AddFavoriteAsync(_recipe.Id);
+        _recipe.IsFavorite = !_recipe.IsFavorite;
+    }
+
+    private async Task CloneRecipe()
+    {
+        if (_recipe is null) return;
+        var saved = await Recipes.CloneToMyCookbookAsync(_recipe);
+        Toast.ShowSuccess("Saved to My Recipes.");
+        Nav.NavigateTo($"/recipes/{saved.Id}");
+    }
+
+    private async Task DeleteRecipe()
+    {
+        if (_recipe is null) return;
+        await Recipes.DeleteRecipeAsync(_recipe.Id);
+        Toast.ShowSuccess("Recipe deleted.");
+        Nav.NavigateTo("/my-recipes");
+    }
+}

@@ -1,0 +1,75 @@
+<article @onclick="OnCardClicked"
+         class="group flex flex-col bg-white border border-sand rounded-xl overflow-hidden cursor-pointer transition-transform duration-200 hover:-translate-y-0.5">
+    <div class="relative aspect-[4/3] w-full overflow-hidden bg-cream">
+        @if (!string.IsNullOrWhiteSpace(Recipe.ImageUrl))
+        {
+            <img src="@Recipe.ImageUrl"
+                 alt="@Recipe.Title"
+                 referrerpolicy="no-referrer"
+                 class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+        }
+        else
+        {
+            <div class="w-full h-full flex items-center justify-center p-6 text-center bg-cream">
+                <span class="font-serif text-sm text-charcoal">@Recipe.Title</span>
+            </div>
+        }
+
+        @if (ShowFavoriteButton)
+        {
+            <button type="button"
+                    @onclick="OnFavoriteClicked"
+                    @onclick:stopPropagation="true"
+                    aria-label="@(Recipe.IsFavorite ? "Remove from favorites" : "Add to favorites")"
+                    class="absolute top-3 right-3 w-10 h-10 rounded-full bg-ivory/90 border border-sand flex items-center justify-center text-charcoal hover:bg-white transition-colors">
+                <span class="@(Recipe.IsFavorite ? "text-terracotta" : "text-umber") text-base">
+                    @(Recipe.IsFavorite ? "♥" : "♡")
+                </span>
+            </button>
+        }
+    </div>
+
+    <div class="flex flex-col flex-1 p-5">
+        <div class="flex items-center gap-2 text-xs text-umber tabular-nums">
+            <span>@Recipe.Category</span>
+            <span aria-hidden="true">·</span>
+            <span>@Recipe.TotalTime min</span>
+            <span aria-hidden="true">·</span>
+            <span>@Recipe.Difficulty</span>
+        </div>
+
+        <h3 class="mt-2 font-serif text-lg font-semibold text-charcoal leading-snug group-hover:text-olive transition-colors">
+            @Recipe.Title
+        </h3>
+
+        @if (!string.IsNullOrWhiteSpace(Recipe.Description))
+        {
+            <p class="mt-2 text-sm text-umber leading-relaxed line-clamp-2">
+                @Recipe.Description
+            </p>
+        }
+
+        @if (MissingIngredients is { Count: > 0 })
+        {
+            <div class="mt-auto pt-3 border-t border-sand/70 text-xs text-terracotta">
+                <span class="font-medium">
+                    Missing @MissingIngredients.Count @(MissingIngredients.Count == 1 ? "ingredient" : "ingredients"):
+                </span>
+                <span class="text-umber">
+                    @string.Join(", ", MissingIngredients.Select(m => m.IngredientName))
+                </span>
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Recipe Recipe { get; set; } = new();
+    [Parameter] public EventCallback<Recipe> OnSelect { get; set; }
+    [Parameter] public EventCallback<Recipe> OnToggleFavorite { get; set; }
+    [Parameter] public List<RecipeIngredient>? MissingIngredients { get; set; }
+    [Parameter] public bool ShowFavoriteButton { get; set; } = true;
+
+    private Task OnCardClicked() => OnSelect.InvokeAsync(Recipe);
+    private Task OnFavoriteClicked() => OnToggleFavorite.InvokeAsync(Recipe);
+}

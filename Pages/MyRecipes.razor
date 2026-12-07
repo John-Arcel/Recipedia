@@ -1,0 +1,95 @@
+@page "/my-recipes"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject InventoryService Inventory
+@inject FavoriteService Favorites
+@inject IngredientMatcherService Matcher
+@inject NavigationManager Nav
+
+<PageTitle>My Recipes — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="space-y-7">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-sand pb-6">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-olive font-medium">Personal Cookbook</p>
+                <h1 class="mt-1.5 font-serif text-3xl font-semibold">My Recipes</h1>
+                <p class="mt-1.5 text-sm text-umber">Your custom creations and imported recipes.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" @onclick="() => _whatIHave = !_whatIHave"
+                        class="px-4 py-2 text-sm font-medium rounded-lg border @(_whatIHave ? "bg-olive border-olive text-white" : "bg-white border-sand text-charcoal")">
+                    What I Have: @(_whatIHave ? "ON" : "OFF")
+                </button>
+                <a href="/recipes/import" class="px-4 py-2 text-sm font-medium bg-white border border-sand rounded-lg">Import URL</a>
+                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">New Recipe</a>
+            </div>
+        </div>
+
+        <input type="search" @bind="_search" @bind:event="oninput" placeholder="Search your recipes..."
+               class="max-w-md w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg" />
+
+        @if (_loading)
+        {
+            <p class="text-sm text-umber">Loading your recipes...</p>
+        }
+        else if (VisibleRecipes.Count == 0)
+        {
+            <div class="bg-white border border-sand rounded-xl p-10 text-center">
+                <h3 class="font-serif text-xl font-semibold">No recipes found</h3>
+                <p class="mt-2 text-sm text-umber">Create a recipe manually or import one from a website.</p>
+                <a href="/recipes/new" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Create Recipe</a>
+            </div>
+        }
+        else
+        {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                @foreach (var r in VisibleRecipes)
+                {
+                    <RecipeCard Recipe="r" OnSelect="@(x => Nav.NavigateTo($"/recipes/{x.Id}"))" OnToggleFavorite="ToggleFav" />
+                }
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private List<Recipe> _mine = [];
+    private List<KitchenInventoryItem> _inventory = [];
+    private string _search = string.Empty;
+    private bool _whatIHave;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) return;
+        _mine = await Recipes.GetMyRecipesAsync();
+        _inventory = await Inventory.GetInventoryAsync();
+        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
+        foreach (var r in _mine) r.IsFavorite = favIds.Contains(r.Id);
+        _loading = false;
+    }
+
+    private List<Recipe> VisibleRecipes
+    {
+        get
+        {
+            var q = _search.Trim();
+            var list = _mine.Where(r =>
+                string.IsNullOrEmpty(q) ||
+                r.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Category.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Ingredients.Any(i => i.IngredientName.Contains(q, StringComparison.OrdinalIgnoreCase)));
+
+            if (_whatIHave) list = list.Where(r => Matcher.AnalyzeRecipe(r, _inventory).CanMakeStrictly);
+            return list.ToList();
+        }
+    }
+
+    private async Task ToggleFav(Recipe recipe)
+    {
+        if (recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(recipe.Id);
+        else await Favorites.AddFavoriteAsync(recipe.Id);
+        recipe.IsFavorite = !recipe.IsFavorite;
+    }
+}

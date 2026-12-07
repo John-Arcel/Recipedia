@@ -1,0 +1,210 @@
+@page "/discover"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject InventoryService Inventory
+@inject FavoriteService Favorites
+@inject IngredientMatcherService Matcher
+@inject NavigationManager Nav
+
+<PageTitle>Discover Recipes — Recipedia</PageTitle>
+
+<div class="max-w-7xl mx-auto px-6 py-8 space-y-7">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-sand pb-6">
+        <div>
+            <p class="text-xs uppercase tracking-widest text-olive font-medium">Recipe Discovery</p>
+            <h1 class="mt-1.5 font-serif text-3xl font-semibold text-charcoal">Discover Dishes Worth Making</h1>
+            <p class="mt-1.5 text-sm text-umber">Search by name or ingredient, filter by category and timing, or toggle What I Have.</p>
+        </div>
+
+        @if (Auth.IsAuthenticated)
+        {
+            <button type="button"
+                    @onclick="() => _whatIHave = !_whatIHave"
+                    class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-lg border text-sm font-medium @(_whatIHave ? "bg-olive border-olive text-white" : "bg-white border-sand text-charcoal hover:bg-cream")">
+                <span>What I Have</span>
+                <span class="text-xs font-mono px-1.5 py-0.5 rounded @(_whatIHave ? "bg-white/20 text-white" : "bg-cream text-umber")">
+                    @(_whatIHave ? "ON" : "OFF")
+                </span>
+            </button>
+        }
+    </div>
+
+    <!-- Category Filter Buttons -->
+    <div class="flex flex-wrap gap-2">
+        <button type="button" @onclick='() => _category = "All"'
+                class="px-3.5 py-1.5 text-xs font-medium rounded-lg @(_category == "All" ? "bg-charcoal text-white" : "bg-white border border-sand text-umber")">
+            All Categories
+        </button>
+        @foreach (var cat in RecipeTaxonomy.Categories)
+        {
+            <button type="button" @onclick="() => _category = cat"
+                    class="px-3.5 py-1.5 text-xs font-medium rounded-lg @(_category == cat ? "bg-charcoal text-white" : "bg-white border border-sand text-umber")">
+                @cat
+            </button>
+        }
+    </div>
+
+    <!-- Search, Difficulty, Time, Sort Controls -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <input type="search" @bind="_search" @bind:event="oninput" placeholder="Search recipe, ingredient, or category..."
+               class="lg:col-span-2 px-3.5 py-2 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
+
+        <select @bind="_difficulty" class="px-3 py-2 text-sm bg-white border border-sand rounded-lg">
+            <option value="All">All Difficulties</option>
+            @foreach (var d in RecipeTaxonomy.Difficulties)
+            {
+                <option value="@d">@d</option>
+            }
+        </select>
+
+        <select @bind="_maxCookTime" class="px-3 py-2 text-sm bg-white border border-sand rounded-lg">
+            <option value="0">Cook Time: Any</option>
+            <option value="15">Cook ≤ 15 min</option>
+            <option value="30">Cook ≤ 30 min</option>
+            <option value="45">Cook ≤ 45 min</option>
+        </select>
+
+        <select @bind="_sortBy" class="px-3 py-2 text-sm bg-white border border-sand rounded-lg">
+            <option value="recent">Sort: Recently Added</option>
+            <option value="alpha">Sort: Alphabetical</option>
+            <option value="prep">Sort: Prep Time</option>
+            <option value="cook">Sort: Cook Time</option>
+            <option value="total">Sort: Total Time</option>
+            <option value="difficulty">Sort: Difficulty</option>
+            <option value="calories">Sort: Calories</option>
+        </select>
+    </div>
+
+    @if (_loading)
+    {
+        <p class="text-sm text-umber">Loading recipes...</p>
+    }
+    else if (DisplayedRecipes.Count == 0)
+    {
+        <div class="bg-white border border-sand rounded-xl p-10 text-center">
+            <h3 class="font-serif text-xl font-semibold">No recipes match your current filters</h3>
+            <p class="mt-2 text-sm text-umber">
+                @(_whatIHave ? "Check Almost There below or update your Kitchen Inventory." : "Try clearing a filter or search term.")
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            @foreach (var recipe in DisplayedRecipes)
+            {
+                <RecipeCard Recipe="recipe" ShowFavoriteButton="Auth.IsAuthenticated" OnSelect="OpenRecipe" OnToggleFavorite="ToggleFav" />
+            }
+        </div>
+    }
+
+    @if (_whatIHave && AlmostThereMatches.Count > 0)
+    {
+        <section class="pt-8 border-t border-sand">
+            <p class="text-xs uppercase tracking-widest text-terracotta font-medium">Almost There</p>
+            <h2 class="mt-1 font-serif text-2xl font-semibold text-charcoal">Missing Just 1 or 2 Ingredients</h2>
+            <div class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                @foreach (var match in AlmostThereMatches)
+                {
+                    <RecipeCard Recipe="match.Recipe"
+                                MissingIngredients="match.MissingRequired"
+                                ShowFavoriteButton="Auth.IsAuthenticated"
+                                OnSelect="OpenRecipe"
+                                OnToggleFavorite="ToggleFav" />
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "whatihave")] public bool WhatIHaveParam { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? QueryParam { get; set; }
+
+    private List<Recipe> _allRecipes = [];
+    private List<KitchenInventoryItem> _inventory = [];
+    private string _search = string.Empty;
+    private string _category = "All";
+    private string _difficulty = "All";
+    private int _maxCookTime;
+    private string _sortBy = "recent";
+    private bool _whatIHave; // Default OFF
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (WhatIHaveParam && Auth.IsAuthenticated) _whatIHave = true;
+        if (!string.IsNullOrWhiteSpace(QueryParam)) _search = QueryParam;
+
+        var discover = await Recipes.GetDiscoverRecipesAsync();
+        if (Auth.IsAuthenticated)
+        {
+            var mine = await Recipes.GetMyRecipesAsync();
+            _inventory = await Inventory.GetInventoryAsync();
+            var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
+            _allRecipes = mine.Concat(discover).GroupBy(r => r.Id).Select(g => g.First()).ToList();
+            foreach (var r in _allRecipes) r.IsFavorite = favIds.Contains(r.Id);
+        }
+        else
+        {
+            _allRecipes = discover;
+        }
+        _loading = false;
+    }
+
+    private List<Recipe> FilteredBase
+    {
+        get
+        {
+            var q = _search.Trim();
+            var filtered = _allRecipes.Where(r =>
+            {
+                if (_category != "All" && r.Category != _category) return false;
+                if (_difficulty != "All" && r.Difficulty != _difficulty) return false;
+                if (_maxCookTime > 0 && r.CookTime > _maxCookTime) return false;
+                if (!string.IsNullOrEmpty(q))
+                {
+                    bool hit = r.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                               || r.Category.Contains(q, StringComparison.OrdinalIgnoreCase)
+                               || r.Ingredients.Any(i => i.IngredientName.Contains(q, StringComparison.OrdinalIgnoreCase));
+                    if (!hit) return false;
+                }
+                return true;
+            });
+
+            return _sortBy switch
+            {
+                "alpha" => filtered.OrderBy(r => r.Title).ToList(),
+                "prep" => filtered.OrderBy(r => r.PrepTime).ToList(),
+                "cook" => filtered.OrderBy(r => r.CookTime).ToList(),
+                "total" => filtered.OrderBy(r => r.TotalTime).ToList(),
+                "difficulty" => filtered.OrderBy(r => r.Difficulty == "Easy" ? 1 : r.Difficulty == "Medium" ? 2 : 3).ToList(),
+                "calories" => filtered.OrderBy(r => r.Calories ?? int.MaxValue).ToList(),
+                _ => filtered.OrderByDescending(r => r.CreatedAt).ToList()
+            };
+        }
+    }
+
+    private List<Recipe> DisplayedRecipes =>
+        !_whatIHave
+            ? FilteredBase
+            : FilteredBase.Where(r => Matcher.AnalyzeRecipe(r, _inventory).CanMakeStrictly).ToList();
+
+    private List<RecipeMatchAnalysis> AlmostThereMatches =>
+        !_whatIHave
+            ? []
+            : FilteredBase
+                .Select(r => Matcher.AnalyzeRecipe(r, _inventory))
+                .Where(a => !a.CanMakeStrictly && a.MissingRequired.Count is >= 1 and <= 2 && a.MatchedRequiredCount >= 1)
+                .OrderBy(a => a.MissingRequired.Count)
+                .ToList();
+
+    private void OpenRecipe(Recipe recipe) => Nav.NavigateTo($"/recipes/{recipe.Id}");
+
+    private async Task ToggleFav(Recipe recipe)
+    {
+        if (recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(recipe.Id);
+        else await Favorites.AddFavoriteAsync(recipe.Id);
+        recipe.IsFavorite = !recipe.IsFavorite;
+    }
+}
