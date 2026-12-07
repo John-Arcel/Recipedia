@@ -1,8 +1,10 @@
+
 @page "/favorites"
 @inject AuthService Auth
 @inject RecipeService Recipes
-@inject FavoriteService Favorites
+@inject FavoriteService FavoriteService
 @inject NavigationManager Nav
+@inject ToastService Toast
 
 <PageTitle>Favorites — Recipedia</PageTitle>
 
@@ -11,19 +13,37 @@
         <div class="border-b border-sand pb-6">
             <p class="text-xs uppercase tracking-widest text-olive font-medium">Saved Collection</p>
             <h1 class="mt-1.5 font-serif text-3xl font-semibold">Favorite Recipes</h1>
-            <p class="mt-1.5 text-sm text-umber">Dishes bookmarked for quick access.</p>
         </div>
+
+        @if (!string.IsNullOrWhiteSpace(_loadError))
+        {
+            <div class="bg-terracotta/10 border border-terracotta/30 rounded-xl p-5 flex items-center justify-between gap-4">
+                <p class="text-sm text-terracotta">@_loadError</p>
+                <button type="button" @onclick="LoadAsync" class="px-4 py-2 text-xs font-medium text-white bg-terracotta rounded-lg">Retry</button>
+            </div>
+        }
 
         @if (_loading)
         {
-            <p class="text-sm text-umber">Loading favorites...</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                @for (int i = 0; i < 3; i++)
+                {
+                    <div class="bg-white border border-sand rounded-xl overflow-hidden animate-pulse">
+                        <div class="aspect-[4/3] bg-cream"></div>
+                        <div class="p-5 space-y-3">
+                            <div class="h-3 w-24 bg-sand/70 rounded"></div>
+                            <div class="h-5 w-3/4 bg-sand/70 rounded"></div>
+                        </div>
+                    </div>
+                }
+            </div>
         }
         else if (_favorites.Count == 0)
         {
             <div class="bg-white border border-sand rounded-xl p-10 text-center">
                 <h3 class="font-serif text-xl font-semibold">No favorite recipes yet</h3>
                 <p class="mt-2 text-sm text-umber">Tap the heart icon on any recipe card to save it here.</p>
-                <a href="/discover" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Discover Recipes</a>
+                <a href="/discover" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Discover Recipes</a>
             </div>
         }
         else
@@ -41,25 +61,63 @@
 @code {
     private List<Recipe> _favorites = [];
     private bool _loading = true;
+    private string? _loadError;
 
     protected override async Task OnInitializedAsync()
     {
         if (!Auth.IsAuthenticated) return;
-        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
-        var mine = await Recipes.GetMyRecipesAsync();
-        var discover = await Recipes.GetDiscoverRecipesAsync();
-        _favorites = mine.Concat(discover)
-            .GroupBy(r => r.Id)
-            .Select(g => g.First())
-            .Where(r => favIds.Contains(r.Id))
-            .ToList();
-        foreach (var r in _favorites) r.IsFavorite = true;
-        _loading = false;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+
+        try
+        {
+            var favTask = FavoriteService.GetFavoriteRecipeIdsAsync();
+            var mineTask = Recipes.GetMyRecipesAsync();
+            var discoverTask = Recipes.GetDiscoverRecipesAsync();
+
+            await Task.WhenAll(favTask, mineTask, discoverTask);
+
+            var favIds = await favTask;
+            var mine = await mineTask;
+            var discover = await discoverTask;
+
+            _favorites = mine.Concat(discover)
+                .GroupBy(r => r.Id)
+                .Select(g => g.First())
+                .Where(r => favIds.Contains(r.Id))
+                .ToList();
+
+            foreach (var r in _favorites)
+                r.IsFavorite = true;
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Unable to load favorites: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private async Task RemoveFav(Recipe recipe)
     {
-        await Favorites.RemoveFavoriteAsync(recipe.Id);
-        _favorites.RemoveAll(r => r.Id == recipe.Id);
+        try
+        {
+            await FavoriteService.RemoveFavoriteAsync(recipe.Id);
+
+            _favorites.RemoveAll(r => r.Id == recipe.Id);
+
+            Toast.ShowSuccess($"Removed \"{recipe.Title}\" from favorites.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
     }
 }

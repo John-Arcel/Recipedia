@@ -17,17 +17,17 @@
                 Discover, organize, and save the recipes you love. Make the most of the ingredients you already have and bring your next meal to life with Recipedia.
             </p>
             <div class="mt-8 flex flex-wrap items-center gap-4">
-                <a href="/register" class="px-6 py-3 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg transition-colors">
+                <a href="/register" class="px-6 py-3 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">
                     Get Started
                 </a>
-                <a href="/discover" class="px-6 py-3 text-sm font-medium text-charcoal bg-cream hover:bg-sand border border-sand rounded-lg transition-colors">
+                <a href="/discover" class="px-6 py-3 text-sm font-medium text-charcoal bg-cream hover:bg-sand border border-sand rounded-lg">
                     Explore Recipes
                 </a>
             </div>
         </div>
 
         <div class="lg:col-span-7">
-            <div class="aspect-[16/9] w-full rounded-2xl overflow-hidden border border-sand bg-cream">
+            <div class="aspect-[16/9] w-full rounded-2xl overflow-hidden border border-sand bg-cream shadow-sm">
                 <img src="images/hero_culinary_table.jpg"
                      alt="Handmade pappardelle pasta with blistered cherry tomatoes and crusty sourdough bread"
                      class="w-full h-full object-cover" />
@@ -46,7 +46,7 @@
                     <h2 class="mt-2 font-serif text-3xl font-semibold text-charcoal">Seasonal Favorites to Cook Tonight</h2>
                 </div>
                 <a href="/discover" class="text-sm font-medium text-olive hover:underline">
-                    Browse all recipes
+                    Browse all recipes →
                 </a>
             </div>
 
@@ -69,31 +69,31 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-6 gap-6">
-        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7">
+        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
             <h3 class="font-serif text-2xl font-semibold text-charcoal">What I Have</h3>
             <p class="mt-2.5 text-sm text-umber leading-relaxed">
                 Flip on What I Have to match your kitchen inventory against every recipe. See dishes ready to cook now plus Almost There recipes missing just one or two staples.
             </p>
         </div>
-        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7">
+        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
             <h3 class="font-serif text-2xl font-semibold text-charcoal">Personal Cookbook</h3>
             <p class="mt-2.5 text-sm text-umber leading-relaxed">
-                Build your private collection with structured ingredients, clear step-by-step instructions, cover photography, and live serving scaling.
+                Build your collection with structured ingredients, clear step-by-step instructions, cover photography, and live serving scaling.
             </p>
         </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7">
+        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
             <h3 class="font-serif text-xl font-semibold text-charcoal">Recipe Importer</h3>
             <p class="mt-2 text-sm text-umber leading-relaxed">
                 Paste any recipe link to extract ingredients, timing, and steps automatically, then refine every detail before saving.
             </p>
         </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7">
+        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
             <h3 class="font-serif text-xl font-semibold text-charcoal">Kitchen Inventory</h3>
             <p class="mt-2 text-sm text-umber leading-relaxed">
                 Keep track of vegetables, dairy, grains, and spices by category and quantity so meal planning starts with what is on your shelf.
             </p>
         </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7">
+        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
             <h3 class="font-serif text-xl font-semibold text-charcoal">Interactive Cooking Mode</h3>
             <p class="mt-2 text-sm text-umber leading-relaxed">
                 Step through instructions in large, distraction-free typography with an interactive ingredient prep checklist and clear progress.
@@ -142,7 +142,7 @@
             <a href="/login" class="hover:text-charcoal">Sign In</a>
             <a href="/register" class="hover:text-charcoal">Get Started</a>
         </div>
-        <p class="text-xs text-umber">&copy; @DateTime.Now.Year Recipedia. All rights reserved.</p>
+        <p class="text-xs text-umber">&copy; @DateTime.Now.Year Recipedia.</p>
     </div>
 </footer>
 
@@ -151,7 +151,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _featured = await Recipes.GetDiscoverRecipesAsync();
+        try
+        {
+            _featured = await Recipes.GetDiscoverRecipesAsync();
+        }
+        catch
+        {
+            _featured = RecipeService.GetEditorialSeedRecipes();
+        }
     }
 
     private void OpenRecipe(Recipe recipe) => Nav.NavigateTo($"/recipes/{recipe.Id}");

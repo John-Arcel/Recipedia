@@ -18,7 +18,15 @@ builder.Services.AddScoped<FavoriteService>();
 builder.Services.AddSingleton<ToastService>();
 
 var host = builder.Build();
-var auth = host.Services.GetRequiredService<AuthService>();
-await auth.InitializeAsync();
+
+try
+{
+    var auth = host.Services.GetRequiredService<AuthService>();
+    await auth.InitializeAsync();
+}
+catch
+{
+    // Boot safely even if localStorage or network initialization fails
+}
 
 await host.RunAsync();
