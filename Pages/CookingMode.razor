@@ -3,12 +3,21 @@
 @inject IngredientMatcherService Matcher
 @inject NavigationManager Nav
 
-<PageTitle>Cooking Mode — Recipedia</PageTitle>
+<PageTitle>@(_recipe?.Title ?? "Cooking Mode") — Recipedia</PageTitle>
 
 <div class="min-h-screen bg-ivory text-charcoal flex flex-col">
-    @if (_recipe is null)
+    @if (_loading)
     {
-        <div class="p-10 text-center">Loading recipe...</div>
+        <div class="flex-1 flex items-center justify-center p-10">
+            <div class="w-7 h-7 rounded-full border-2 border-sand border-t-olive animate-spin"></div>
+        </div>
+    }
+    else if (_recipe is null)
+    {
+        <div class="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-4">
+            <h1 class="font-serif text-2xl font-semibold">Recipe not found</h1>
+            <a href="/discover" class="px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Browse Recipes</a>
+        </div>
     }
     else
     {
@@ -23,27 +32,34 @@
                 </a>
             </div>
             <div class="max-w-6xl mx-auto mt-3 h-1.5 bg-sand rounded-full overflow-hidden">
-                <div class="h-full bg-olive transition-all duration-300" style="width: @ProgressPercent%"></div>
+                <div class="h-full bg-olive transition-all duration-300 ease-out" style="width: @ProgressPercent%"></div>
             </div>
         </header>
 
         <div class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div class="lg:col-span-8 bg-white border border-sand rounded-2xl p-6 sm:p-10 flex flex-col justify-between">
-                @if (_stepIdx >= _recipe.Steps.Count)
+                @if (_recipe.Steps.Count == 0)
                 {
                     <div class="my-auto text-center py-10 space-y-4">
+                        <h2 class="font-serif text-2xl font-semibold">No preparation steps listed</h2>
+                        <a href="/recipes/@_recipe.Id" class="inline-block px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Return to Recipe</a>
+                    </div>
+                }
+                else if (_stepIdx >= _recipe.Steps.Count)
+                {
+                    <div class="my-auto text-center py-10 space-y-4 animate-modal-enter">
                         <h2 class="font-serif text-3xl font-semibold">Dish Complete</h2>
                         <p class="text-base text-umber">You completed all @_recipe.Steps.Count steps for @_recipe.Title.</p>
                         <div class="pt-4 flex justify-center gap-3">
-                            <button type="button" @onclick="() => _stepIdx = 0" class="px-5 py-3 text-sm bg-cream rounded-lg">Review Steps</button>
-                            <a href="/recipes/@_recipe.Id" class="px-6 py-3 text-sm font-medium text-white bg-olive rounded-lg">Return to Recipe</a>
+                            <button type="button" @onclick="() => _stepIdx = 0" class="px-5 py-3 text-sm bg-cream hover:bg-sand rounded-lg">Review Steps</button>
+                            <a href="/recipes/@_recipe.Id" class="px-6 py-3 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Return to Recipe</a>
                         </div>
                     </div>
                 }
                 else
                 {
                     var activeStep = _recipe.Steps[_stepIdx];
-                    <div>
+                    <div @key="_stepIdx" class="animate-page-enter">
                         <span class="font-mono text-sm font-medium text-olive tabular-nums">
                             Step @(_stepIdx + 1) of @_recipe.Steps.Count
                         </span>
@@ -58,7 +74,7 @@
                             Previous Step
                         </button>
                         <button type="button" @onclick="() => _stepIdx++"
-                                class="px-6 py-3.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-xl min-h-[44px]">
+                                class="px-6 py-3.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-xl min-h-[44px] shadow-sm">
                             @(_stepIdx == _recipe.Steps.Count - 1 ? "Finish Cooking" : "Next Step")
                         </button>
                     </div>
@@ -74,8 +90,8 @@
                         var ing = _recipe.Ingredients[idx];
                         var done = _checkedIngs.Contains(idx);
                         <li>
-                            <button type="button" @onclick="() => ToggleIng(idx)" class="w-full py-3 flex items-start gap-3 text-left">
-                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-xs @(done ? "bg-olive border-olive text-white" : "border-umber/40")">
+                            <button type="button" @onclick="() => ToggleIng(idx)" class="w-full py-3 flex items-start gap-3 text-left hover:bg-ivory/60">
+                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-xs shrink-0 @(done ? "bg-olive border-olive text-white" : "border-umber/40")">
                                     @(done ? "✓" : "")
                                 </span>
                                 <span class="text-sm @(done ? "line-through text-umber" : "text-charcoal")">
@@ -98,6 +114,7 @@
     private Recipe? _recipe;
     private int _servings = 4;
     private int _stepIdx;
+    private bool _loading = true;
     private readonly HashSet<int> _checkedIngs = [];
 
     private decimal ScaleFactor => _recipe is null || _recipe.Servings <= 0 ? 1m : (decimal)_servings / _recipe.Servings;
@@ -109,10 +126,25 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _recipe = await Recipes.GetRecipeByIdAsync(Id);
-        if (_recipe is not null)
+        _loading = true;
+        _stepIdx = 0;
+        _checkedIngs.Clear();
+        try
         {
-            _servings = ServingsQuery is > 0 ? ServingsQuery.Value : _recipe.Servings;
+            _recipe = await Recipes.GetRecipeByIdAsync(Id);
+            if (_recipe is not null)
+            {
+                _recipe.Steps = _recipe.Steps.OrderBy(s => s.StepNumber).ToList();
+                _servings = ServingsQuery is > 0 ? ServingsQuery.Value : Math.Max(1, _recipe.Servings);
+            }
+        }
+        catch
+        {
+            _recipe = null;
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 

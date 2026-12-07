@@ -8,17 +8,16 @@
 <div class="min-h-screen bg-ivory text-charcoal grid grid-cols-1 lg:grid-cols-12">
     <div class="lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-16">
         <div>
-            <a href="/" class="text-sm text-umber hover:text-charcoal">Back to Recipedia</a>
+            <a href="/" class="text-sm text-umber hover:text-charcoal">← Back to Recipedia</a>
         </div>
 
-        <div class="max-w-md w-full mx-auto py-10">
+        <div class="max-w-md w-full mx-auto py-10 animate-page-enter">
             <span class="font-serif text-2xl font-semibold">Recipedia</span>
             <h1 class="mt-6 font-serif text-3xl font-semibold">Start your personal cookbook</h1>
-            <p class="mt-2 text-sm text-umber">Create your account in seconds—no email verification required.</p>
 
             @if (!string.IsNullOrWhiteSpace(_error))
             {
-                <div class="mt-5 px-4 py-3 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta">
+                <div class="mt-5 px-4 py-3 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta animate-modal-enter">
                     @_error
                 </div>
             }
@@ -40,7 +39,7 @@
                            class="w-full px-3.5 py-2.5 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
                 </div>
                 <button type="submit" disabled="@_submitting"
-                        class="w-full py-2.5 px-4 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60">
+                        class="w-full py-2.5 px-4 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60 shadow-sm">
                     @(_submitting ? "Creating account..." : "Create Account")
                 </button>
             </EditForm>
@@ -51,10 +50,10 @@
             </p>
         </div>
 
-        <p class="text-xs text-umber">Immediate access with Supabase Authentication.</p>
+        <div aria-hidden="true"></div>
     </div>
 
-    <div class="hidden lg:block lg:col-span-6 relative bg-cream border-l border-sand">
+    <div class="hidden lg:block lg:col-span-6 relative bg-cream border-l border-sand overflow-hidden">
         <img src="images/recipe_shakshuka_skillet.jpg" alt="Cast-iron skillet shakshuka" class="w-full h-full object-cover" />
     </div>
 </div>
@@ -74,7 +73,7 @@
         _error = null;
         if (string.IsNullOrWhiteSpace(_model.Name) || _model.Name.Trim().Length < 2)
         {
-            _error = "Please enter your name.";
+            _error = "Please enter your name (at least 2 characters).";
             return;
         }
         if (_model.Password.Length < 6)
@@ -84,17 +83,26 @@
         }
 
         _submitting = true;
-        var (ok, err) = await Auth.RegisterAsync(_model.Name, _model.Email, _model.Password);
-        _submitting = false;
-
-        if (!ok)
+        try
         {
-            _error = err ?? "Registration failed.";
-            return;
-        }
+            var (ok, err) = await Auth.RegisterAsync(_model.Name, _model.Email, _model.Password);
+            if (!ok)
+            {
+                _error = err ?? "Registration failed.";
+                return;
+            }
 
-        Toast.ShowSuccess("Welcome to Recipedia!");
-        Nav.NavigateTo("/overview");
+            Toast.ShowSuccess("Welcome to Recipedia!");
+            Nav.NavigateTo("/overview");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
     }
 
     private sealed class RegisterFormModel

@@ -2,6 +2,7 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 @inject ToastService Toast
+@implements IDisposable
 
 <PageTitle>Settings — Recipedia</PageTitle>
 
@@ -16,13 +17,14 @@
             <h2 class="font-serif text-xl font-semibold">Profile Details</h2>
             <div>
                 <label class="block text-sm font-medium mb-1">Display Name</label>
-                <input type="text" @bind="_name" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg" />
+                <input type="text" @bind="_name" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive" />
             </div>
             <div>
                 <label class="block text-sm font-medium mb-1">Email Address</label>
                 <input type="email" disabled value="@Auth.CurrentSession?.Email" class="w-full px-3.5 py-2 text-sm bg-cream border border-sand rounded-lg text-umber" />
             </div>
-            <button type="button" @onclick="UpdateProfile" disabled="@_saving" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+            <button type="button" @onclick="UpdateProfile" disabled="@_saving"
+                    class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60">
                 @(_saving ? "Saving..." : "Update Profile")
             </button>
         </section>
@@ -30,7 +32,6 @@
         <section class="bg-white border border-sand rounded-xl p-6 flex items-center justify-between gap-4">
             <div>
                 <h2 class="font-serif text-lg font-semibold">Session</h2>
-                <p class="text-sm text-umber">Sign out of Recipedia on this browser.</p>
             </div>
             <button type="button" @onclick="SignOut" class="px-4 py-2 text-sm font-medium bg-cream hover:bg-sand rounded-lg">
                 Sign Out
@@ -45,23 +46,59 @@
 
     protected override void OnInitialized()
     {
-        _name = Auth.CurrentSession?.Name ?? string.Empty;
+        Auth.OnAuthStateChanged += SyncName;
+        SyncName();
+    }
+
+    private void SyncName()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _name = Auth.CurrentSession?.Name ?? string.Empty;
+        }
     }
 
     private async Task UpdateProfile()
     {
-        if (string.IsNullOrWhiteSpace(_name)) return;
+        if (string.IsNullOrWhiteSpace(_name) || _name.Trim().Length < 2)
+        {
+            Toast.ShowError("Display name must be at least 2 characters.");
+            return;
+        }
+
         _saving = true;
-        var (ok, err) = await Auth.UpdateProfileNameAsync(_name);
-        _saving = false;
-        if (ok) Toast.ShowSuccess("Profile updated.");
-        else Toast.ShowError(err ?? "Unable to update profile.");
+        try
+        {
+            var (ok, err) = await Auth.UpdateProfileNameAsync(_name);
+            if (ok) Toast.ShowSuccess("Profile updated.");
+            else Toast.ShowError(err ?? "Unable to update profile.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     private async Task SignOut()
     {
-        await Auth.LogoutAsync();
-        Toast.ShowSuccess("Signed out.");
-        Nav.NavigateTo("/");
+        try
+        {
+            await Auth.LogoutAsync();
+            Toast.ShowSuccess("Signed out.");
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= SyncName;
     }
 }
