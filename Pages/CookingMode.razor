@@ -1,0 +1,123 @@
+@page "/cook/{Id}"
+@inject RecipeService Recipes
+@inject IngredientMatcherService Matcher
+@inject NavigationManager Nav
+
+<PageTitle>Cooking Mode — Recipedia</PageTitle>
+
+<div class="min-h-screen bg-ivory text-charcoal flex flex-col">
+    @if (_recipe is null)
+    {
+        <div class="p-10 text-center">Loading recipe...</div>
+    }
+    else
+    {
+        <header class="border-b border-sand bg-white px-5 sm:px-8 py-4">
+            <div class="max-w-6xl mx-auto flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-xs uppercase tracking-widest text-olive font-medium">Cooking Mode · @_servings servings</p>
+                    <h1 class="font-serif text-xl font-semibold">@_recipe.Title</h1>
+                </div>
+                <a href="/recipes/@_recipe.Id" class="px-4 py-2 text-sm font-medium bg-cream hover:bg-sand rounded-lg">
+                    Exit Cooking Mode
+                </a>
+            </div>
+            <div class="max-w-6xl mx-auto mt-3 h-1.5 bg-sand rounded-full overflow-hidden">
+                <div class="h-full bg-olive transition-all duration-300" style="width: @ProgressPercent%"></div>
+            </div>
+        </header>
+
+        <div class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-8 bg-white border border-sand rounded-2xl p-6 sm:p-10 flex flex-col justify-between">
+                @if (_stepIdx >= _recipe.Steps.Count)
+                {
+                    <div class="my-auto text-center py-10 space-y-4">
+                        <h2 class="font-serif text-3xl font-semibold">Dish Complete</h2>
+                        <p class="text-base text-umber">You completed all @_recipe.Steps.Count steps for @_recipe.Title.</p>
+                        <div class="pt-4 flex justify-center gap-3">
+                            <button type="button" @onclick="() => _stepIdx = 0" class="px-5 py-3 text-sm bg-cream rounded-lg">Review Steps</button>
+                            <a href="/recipes/@_recipe.Id" class="px-6 py-3 text-sm font-medium text-white bg-olive rounded-lg">Return to Recipe</a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    var activeStep = _recipe.Steps[_stepIdx];
+                    <div>
+                        <span class="font-mono text-sm font-medium text-olive tabular-nums">
+                            Step @(_stepIdx + 1) of @_recipe.Steps.Count
+                        </span>
+                        <p class="mt-8 text-xl sm:text-2xl leading-relaxed text-charcoal">
+                            @activeStep.Instruction
+                        </p>
+                    </div>
+
+                    <div class="mt-12 pt-6 border-t border-sand flex items-center justify-between gap-4">
+                        <button type="button" disabled="@(_stepIdx == 0)" @onclick="() => _stepIdx = Math.Max(0, _stepIdx - 1)"
+                                class="px-5 py-3.5 text-sm font-medium bg-cream hover:bg-sand disabled:opacity-40 rounded-xl min-h-[44px]">
+                            Previous Step
+                        </button>
+                        <button type="button" @onclick="() => _stepIdx++"
+                                class="px-6 py-3.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-xl min-h-[44px]">
+                            @(_stepIdx == _recipe.Steps.Count - 1 ? "Finish Cooking" : "Next Step")
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <aside class="lg:col-span-4 bg-white border border-sand rounded-2xl p-6">
+                <h2 class="font-serif text-xl font-semibold">Ingredients Checklist</h2>
+                <ul class="mt-4 divide-y divide-sand">
+                    @for (int i = 0; i < _recipe.Ingredients.Count; i++)
+                    {
+                        var idx = i;
+                        var ing = _recipe.Ingredients[idx];
+                        var done = _checkedIngs.Contains(idx);
+                        <li>
+                            <button type="button" @onclick="() => ToggleIng(idx)" class="w-full py-3 flex items-start gap-3 text-left">
+                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-xs @(done ? "bg-olive border-olive text-white" : "border-umber/40")">
+                                    @(done ? "✓" : "")
+                                </span>
+                                <span class="text-sm @(done ? "line-through text-umber" : "text-charcoal")">
+                                    <span class="font-mono font-medium">@Matcher.FormatScaledQuantity(ing.Quantity, ScaleFactor) @ing.Unit</span>
+                                    @ing.IngredientName
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "servings")] public int? ServingsQuery { get; set; }
+
+    private Recipe? _recipe;
+    private int _servings = 4;
+    private int _stepIdx;
+    private readonly HashSet<int> _checkedIngs = [];
+
+    private decimal ScaleFactor => _recipe is null || _recipe.Servings <= 0 ? 1m : (decimal)_servings / _recipe.Servings;
+    private int ProgressPercent => _recipe is null || _recipe.Steps.Count == 0
+        ? 100
+        : _stepIdx >= _recipe.Steps.Count
+            ? 100
+            : (int)Math.Round((_stepIdx + 1) * 100.0 / _recipe.Steps.Count);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _recipe = await Recipes.GetRecipeByIdAsync(Id);
+        if (_recipe is not null)
+        {
+            _servings = ServingsQuery is > 0 ? ServingsQuery.Value : _recipe.Servings;
+        }
+    }
+
+    private void ToggleIng(int idx)
+    {
+        if (!_checkedIngs.Remove(idx)) _checkedIngs.Add(idx);
+    }
+}

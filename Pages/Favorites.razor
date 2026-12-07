@@ -1,0 +1,65 @@
+@page "/favorites"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject FavoriteService Favorites
+@inject NavigationManager Nav
+
+<PageTitle>Favorites — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="space-y-7">
+        <div class="border-b border-sand pb-6">
+            <p class="text-xs uppercase tracking-widest text-olive font-medium">Saved Collection</p>
+            <h1 class="mt-1.5 font-serif text-3xl font-semibold">Favorite Recipes</h1>
+            <p class="mt-1.5 text-sm text-umber">Dishes bookmarked for quick access.</p>
+        </div>
+
+        @if (_loading)
+        {
+            <p class="text-sm text-umber">Loading favorites...</p>
+        }
+        else if (_favorites.Count == 0)
+        {
+            <div class="bg-white border border-sand rounded-xl p-10 text-center">
+                <h3 class="font-serif text-xl font-semibold">No favorite recipes yet</h3>
+                <p class="mt-2 text-sm text-umber">Tap the heart icon on any recipe card to save it here.</p>
+                <a href="/discover" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Discover Recipes</a>
+            </div>
+        }
+        else
+        {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                @foreach (var r in _favorites)
+                {
+                    <RecipeCard Recipe="r" OnSelect="@(x => Nav.NavigateTo($"/recipes/{x.Id}"))" OnToggleFavorite="RemoveFav" />
+                }
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private List<Recipe> _favorites = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) return;
+        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
+        var mine = await Recipes.GetMyRecipesAsync();
+        var discover = await Recipes.GetDiscoverRecipesAsync();
+        _favorites = mine.Concat(discover)
+            .GroupBy(r => r.Id)
+            .Select(g => g.First())
+            .Where(r => favIds.Contains(r.Id))
+            .ToList();
+        foreach (var r in _favorites) r.IsFavorite = true;
+        _loading = false;
+    }
+
+    private async Task RemoveFav(Recipe recipe)
+    {
+        await Favorites.RemoveFavoriteAsync(recipe.Id);
+        _favorites.RemoveAll(r => r.Id == recipe.Id);
+    }
+}

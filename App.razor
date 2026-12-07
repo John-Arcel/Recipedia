@@ -1,0 +1,18 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Page Not Found — Recipedia</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <div class="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
+                <h1 class="font-serif text-3xl font-semibold text-charcoal">Page not found</h1>
+                <p class="mt-2 text-sm text-umber">The recipe or page you requested could not be found.</p>
+                <a href="/" class="mt-5 px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                    Return Home
+                </a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

@@ -1,0 +1,27 @@
+@if (Open)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/45 px-4" role="dialog" aria-modal="true">
+        <div class="bg-ivory border border-sand rounded-xl max-w-md w-full p-6 shadow-lg">
+            <h3 class="font-serif text-xl font-semibold text-charcoal">@Title</h3>
+            <p class="mt-2 text-sm text-umber leading-relaxed">@Message</p>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button type="button" @onclick="OnCancel" disabled="@Busy" class="px-4 py-2 text-sm font-medium text-charcoal bg-cream hover:bg-sand rounded-lg">
+                    Cancel
+                </button>
+                <button type="button" @onclick="OnConfirm" disabled="@Busy" class="px-4 py-2 text-sm font-medium text-white bg-terracotta hover:opacity-90 rounded-lg disabled:opacity-60">
+                    @(Busy ? "Working..." : ConfirmLabel)
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string Message { get; set; } = string.Empty;
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirm";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

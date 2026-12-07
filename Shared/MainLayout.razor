@@ -1,0 +1,192 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ToastService Toast
+@implements IDisposable
+
+@if (!Auth.IsAuthenticated || IsPublicRoute)
+{
+    <div class="min-h-screen bg-ivory text-charcoal flex flex-col">
+        @if (!IsAuthRoute && !IsCookingRoute)
+        {
+            <header class="sticky top-0 z-40 bg-ivory/95 backdrop-blur-sm border-b border-sand">
+                <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+                    <a href="/" class="font-serif text-2xl font-semibold tracking-tight text-charcoal whitespace-nowrap shrink-0">
+                        Recipedia
+                    </a>
+                    <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-umber">
+                        <a href="/" class="hover:text-charcoal whitespace-nowrap">Home</a>
+                        <a href="/discover" class="hover:text-charcoal whitespace-nowrap">Discover</a>
+                        <a href="/#features" class="hover:text-charcoal whitespace-nowrap">Features</a>
+                        @if (Auth.IsAuthenticated)
+                        {
+                            <a href="/overview" class="hover:text-charcoal whitespace-nowrap">My Cookbook</a>
+                        }
+                        else
+                        {
+                            <a href="/login" class="hover:text-charcoal whitespace-nowrap">Sign In</a>
+                        }
+                    </nav>
+                    <div class="flex items-center shrink-0">
+                        @if (Auth.IsAuthenticated)
+                        {
+                            <a href="/overview" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap">
+                                Open Cookbook
+                            </a>
+                        }
+                        else
+                        {
+                            <a href="/register" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap">
+                                Get Started
+                            </a>
+                        }
+                    </div>
+                </div>
+            </header>
+        }
+        <main class="flex-1">
+            @Body
+        </main>
+    </div>
+}
+else
+{
+    <div class="min-h-screen bg-ivory text-charcoal flex flex-col lg:flex-row">
+        <!-- Desktop Sidebar -->
+        <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-cream border-r border-sand">
+            <div class="h-16 px-6 flex items-center border-b border-sand">
+                <a href="/overview" class="font-serif text-2xl font-semibold tracking-tight text-charcoal">
+                    Recipedia
+                </a>
+            </div>
+            <nav class="flex-1 px-3 py-5 space-y-1">
+                <NavLink href="/overview" class="@GetNavClass("/overview")">Overview</NavLink>
+                <NavLink href="/my-recipes" class="@GetNavClass("/my-recipes")">My Recipes</NavLink>
+                <NavLink href="/discover" class="@GetNavClass("/discover")">Discover</NavLink>
+                <NavLink href="/inventory" class="@GetNavClass("/inventory")">Kitchen Inventory</NavLink>
+                <NavLink href="/favorites" class="@GetNavClass("/favorites")">Favorites</NavLink>
+                <NavLink href="/settings" class="@GetNavClass("/settings")">Settings</NavLink>
+            </nav>
+            <div class="p-4 border-t border-sand space-y-2">
+                <a href="/recipes/new" class="w-full block text-center px-4 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                    Add Recipe
+                </a>
+                <a href="/recipes/import" class="w-full block text-center px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-ivory border border-sand rounded-lg">
+                    Import from URL
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+            <header class="sticky top-0 z-30 h-16 bg-ivory/95 backdrop-blur-sm border-b border-sand px-4 sm:px-6 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <button type="button" @onclick="() => _mobileOpen = !_mobileOpen" class="lg:hidden px-2.5 py-1.5 text-sm font-medium border border-sand rounded-lg bg-white">
+                        Menu
+                    </button>
+                    <input type="search"
+                           @bind="_quickSearch"
+                           @bind:event="oninput"
+                           @onkeydown="HandleQuickSearchKey"
+                           placeholder="Search recipes, ingredients, or categories..."
+                           class="hidden sm:block max-w-md w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="/recipes/new" class="lg:hidden px-3 py-2 text-xs font-medium text-white bg-olive rounded-lg whitespace-nowrap">
+                        Add Recipe
+                    </a>
+                    <div class="relative">
+                        <button type="button" @onclick="() => _menuOpen = !_menuOpen" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cream hover:bg-sand border border-sand text-sm font-medium whitespace-nowrap">
+                            <span class="w-6 h-6 rounded-full bg-olive text-white text-xs flex items-center justify-center font-semibold">
+                                @(Auth.CurrentSession?.Name.FirstOrDefault().ToString().ToUpperInvariant() ?? "U")
+                            </span>
+                            <span class="hidden sm:inline">@Auth.CurrentSession?.Name</span>
+                        </button>
+                        @if (_menuOpen)
+                        {
+                            <div class="absolute right-0 mt-2 w-52 bg-white border border-sand rounded-xl shadow-lg py-2 z-40">
+                                <div class="px-4 py-2 border-b border-sand">
+                                    <p class="text-sm font-medium truncate">@Auth.CurrentSession?.Name</p>
+                                    <p class="text-xs text-umber truncate">@Auth.CurrentSession?.Email</p>
+                                </div>
+                                <a href="/settings" @onclick="() => _menuOpen = false" class="block px-4 py-2 text-sm text-charcoal hover:bg-cream">
+                                    Settings
+                                </a>
+                                <button type="button" @onclick="HandleLogout" class="w-full text-left px-4 py-2 text-sm text-terracotta hover:bg-cream">
+                                    Sign Out
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </header>
+
+            @if (_mobileOpen)
+            {
+                <div class="lg:hidden bg-cream border-b border-sand px-4 py-3 space-y-1">
+                    <a href="/overview" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Overview</a>
+                    <a href="/my-recipes" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">My Recipes</a>
+                    <a href="/discover" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Discover</a>
+                    <a href="/inventory" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Kitchen Inventory</a>
+                    <a href="/favorites" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Favorites</a>
+                    <a href="/settings" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Settings</a>
+                    <a href="/recipes/import" @onclick="CloseMobile" class="block px-3 py-2 text-sm rounded-lg hover:bg-sand/50">Import from URL</a>
+                </div>
+            }
+
+            <main class="flex-1 p-5 sm:p-8 max-w-7xl w-full mx-auto">
+                @Body
+            </main>
+        </div>
+    </div>
+}
+
+<ToastHost />
+
+@code {
+    private bool _mobileOpen;
+    private bool _menuOpen;
+    private string _quickSearch = string.Empty;
+
+    private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+    private bool IsAuthRoute => CurrentPath is "/login" or "/register";
+    private bool IsCookingRoute => CurrentPath.StartsWith("/cook/", StringComparison.OrdinalIgnoreCase);
+    private bool IsPublicRoute => CurrentPath is "/" or "" || IsAuthRoute || IsCookingRoute;
+
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += StateHasChanged;
+    }
+
+    private string GetNavClass(string href)
+    {
+        var active = CurrentPath.Equals(href, StringComparison.OrdinalIgnoreCase);
+        return active
+            ? "block px-3.5 py-2.5 rounded-lg text-sm font-medium bg-olive text-white"
+            : "block px-3.5 py-2.5 rounded-lg text-sm font-medium text-umber hover:text-charcoal hover:bg-sand/60";
+    }
+
+    private void CloseMobile() => _mobileOpen = false;
+
+    private void HandleQuickSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_quickSearch))
+        {
+            Nav.NavigateTo($"/discover?q={Uri.EscapeDataString(_quickSearch.Trim())}");
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        _menuOpen = false;
+        await Auth.LogoutAsync();
+        Toast.ShowSuccess("You have signed out.");
+        Nav.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= StateHasChanged;
+    }
+}
