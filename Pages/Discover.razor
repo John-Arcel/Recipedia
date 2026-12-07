@@ -247,10 +247,13 @@
                 .OrderBy(a => a.MissingRequired.Count)
                 .ToList();
 
+    private readonly HashSet<string> _togglingIds = [];
+
     private void OpenRecipe(Recipe recipe) => Nav.NavigateTo($"/recipes/{recipe.Id}");
 
     private async Task ToggleFav(Recipe recipe)
     {
+        if (!_togglingIds.Add(recipe.Id)) return;
         var previous = recipe.IsFavorite;
         try
         {
@@ -262,6 +265,10 @@
         {
             recipe.IsFavorite = previous;
             Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _togglingIds.Remove(recipe.Id);
         }
     }
 }
