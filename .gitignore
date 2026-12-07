@@ -6,3 +6,6 @@ node_modules/
 .DS_Store
 wwwroot/css/app.css
 wwwroot/appsettings.Development.json
+output/
+dotnet/
+dotnet-install.sh
