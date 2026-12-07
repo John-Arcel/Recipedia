@@ -5,6 +5,7 @@
 @inject FavoriteService Favorites
 @inject IngredientMatcherService Matcher
 @inject NavigationManager Nav
+@inject ToastService Toast
 
 <PageTitle>Overview — Recipedia</PageTitle>
 
@@ -12,39 +13,46 @@
     <div class="space-y-10">
         <section class="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-sand pb-8">
             <div>
-                <p class="text-xs uppercase tracking-widest text-olive font-medium">Personal Cookbook Overview</p>
+                <p class="text-xs uppercase tracking-widest text-olive font-medium">Overview</p>
                 <h1 class="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-charcoal">
-                    @GetGreeting(), @GetFirstName()!
+                    @GetGreeting(), @GetFirstName()
                 </h1>
-                <p class="mt-2 text-sm sm:text-base text-umber max-w-2xl">
-                    Your kitchen table is set. Browse your saved recipes, organize what is in your pantry, or see what you can prepare tonight.
-                </p>
             </div>
             <div class="flex flex-wrap gap-2.5 shrink-0">
-                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Add Recipe</a>
+                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">Add Recipe</a>
                 <a href="/recipes/import" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Import Recipe</a>
                 <a href="/inventory" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Manage Inventory</a>
                 <a href="/discover" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Explore Recipes</a>
             </div>
         </section>
 
-        <!-- Real Database Statistics -->
+        @if (!string.IsNullOrWhiteSpace(_loadError))
+        {
+            <div class="bg-terracotta/10 border border-terracotta/30 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-modal-enter">
+                <p class="text-sm text-terracotta">@_loadError</p>
+                <button type="button" @onclick="LoadAsync" class="px-4 py-2 text-xs font-medium text-white bg-terracotta hover:opacity-90 rounded-lg shrink-0">
+                    Retry
+                </button>
+            </div>
+        }
+
+        <!-- Cookbook Statistics -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white border border-sand rounded-xl p-5">
+            <div class="bg-white border border-sand rounded-xl p-5 hover:border-olive/30">
                 <p class="text-xs text-umber font-medium">Total Saved Recipes</p>
-                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalSavedRecipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@(_loading ? "—" : _stats.TotalSavedRecipes)</p>
             </div>
-            <div class="bg-white border border-sand rounded-xl p-5">
+            <div class="bg-white border border-sand rounded-xl p-5 hover:border-olive/30">
                 <p class="text-xs text-umber font-medium">Favorite Recipes</p>
-                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalFavoriteRecipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@(_loading ? "—" : _stats.TotalFavoriteRecipes)</p>
             </div>
-            <div class="bg-white border border-sand rounded-xl p-5">
+            <div class="bg-white border border-sand rounded-xl p-5 hover:border-olive/30">
                 <p class="text-xs text-umber font-medium">Kitchen Ingredients</p>
-                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalKitchenIngredients</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@(_loading ? "—" : _stats.TotalKitchenIngredients)</p>
             </div>
-            <div class="bg-white border border-sand rounded-xl p-5">
+            <div class="bg-white border border-sand rounded-xl p-5 hover:border-olive/30">
                 <p class="text-xs text-umber font-medium">Custom Recipes</p>
-                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalCustomRecipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@(_loading ? "—" : _stats.TotalCustomRecipes)</p>
             </div>
         </section>
 
@@ -56,7 +64,7 @@
                     <p class="mt-2 text-sm text-umber leading-relaxed">
                         @if (_inventory.Count == 0)
                         {
-                            <span>Add ingredients currently in your fridge and pantry to uncover recipes you can prepare right now.</span>
+                            <span>Add ingredients to see recipes you can prepare right now.</span>
                         }
                         else
                         {
@@ -78,7 +86,7 @@
                     }
                 </div>
                 <div class="mt-7 flex flex-wrap gap-3">
-                    <a href="/discover?whatihave=true" class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                    <a href="/discover?whatihave=true" class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">
                         Open What I Have
                     </a>
                     <a href="/inventory" class="px-4 py-2.5 text-sm font-medium text-charcoal bg-white hover:bg-ivory border border-sand rounded-lg">
@@ -90,18 +98,21 @@
             @if (_featured is not null)
             {
                 <div @onclick="@(() => Nav.NavigateTo($"/recipes/{_featured.Id}"))"
-                     class="lg:col-span-7 bg-white border border-sand rounded-xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 cursor-pointer hover:border-olive/50">
+                     class="group lg:col-span-7 bg-white border border-sand rounded-xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 cursor-pointer hover:border-olive/40 hover:shadow-md transition-all duration-300">
                     <div class="sm:col-span-6 aspect-[4/3] sm:aspect-auto sm:h-full bg-cream overflow-hidden">
-                        <img src="@_featured.ImageUrl" alt="@_featured.Title" class="w-full h-full object-cover" />
+                        @if (!string.IsNullOrWhiteSpace(_featured.ImageUrl))
+                        {
+                            <img src="@_featured.ImageUrl" alt="@_featured.Title" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                        }
                     </div>
                     <div class="sm:col-span-6 p-7 flex flex-col justify-between">
                         <div>
                             <p class="text-xs uppercase tracking-widest text-olive font-medium">Featured Recipe</p>
-                            <h3 class="mt-2 font-serif text-2xl font-semibold text-charcoal">@_featured.Title</h3>
+                            <h3 class="mt-2 font-serif text-2xl font-semibold text-charcoal group-hover:text-olive transition-colors">@_featured.Title</h3>
                             <p class="mt-2 text-xs text-umber tabular-nums">@_featured.Category · @_featured.TotalTime min · @_featured.Servings servings</p>
                             <p class="mt-3 text-sm text-umber line-clamp-3">@_featured.Description</p>
                         </div>
-                        <span class="mt-6 text-sm font-medium text-olive">Read full recipe</span>
+                        <span class="mt-6 text-sm font-medium text-olive">Read full recipe →</span>
                     </div>
                 </div>
             }
@@ -112,16 +123,28 @@
             <h2 class="font-serif text-2xl font-semibold text-charcoal mb-5">Recently Added to Your Cookbook</h2>
             @if (_loading)
             {
-                <p class="text-sm text-umber">Loading your cookbook...</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    @for (int i = 0; i < 4; i++)
+                    {
+                        <div class="bg-white border border-sand rounded-xl overflow-hidden animate-pulse">
+                            <div class="aspect-[4/3] bg-cream"></div>
+                            <div class="p-5 space-y-2.5">
+                                <div class="h-3 w-24 bg-sand/70 rounded"></div>
+                                <div class="h-5 w-3/4 bg-sand/70 rounded"></div>
+                                <div class="h-3 w-full bg-cream rounded"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
             }
             else if (_myRecipes.Count == 0)
             {
                 <div class="bg-white border border-sand rounded-xl p-10 text-center">
-                    <h3 class="font-serif text-xl font-semibold">Your cookbook is ready for its first recipe</h3>
-                    <p class="mt-2 text-sm text-umber">Create an original recipe or import one from a URL.</p>
+                    <h3 class="font-serif text-xl font-semibold">Your cookbook is empty</h3>
+                    <p class="mt-2 text-sm text-umber">Create a recipe or import one from a URL.</p>
                     <div class="mt-5 flex justify-center gap-3">
-                        <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive rounded-lg">Create Recipe</a>
-                        <a href="/recipes/import" class="px-4 py-2 text-sm font-medium text-charcoal bg-cream rounded-lg">Import from URL</a>
+                        <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Create Recipe</a>
+                        <a href="/recipes/import" class="px-4 py-2 text-sm font-medium text-charcoal bg-cream hover:bg-sand rounded-lg">Import from URL</a>
                     </div>
                 </div>
             }
@@ -147,6 +170,7 @@
     private int _strictReadyCount;
     private int _almostThereCount;
     private bool _loading = true;
+    private string? _loadError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -157,43 +181,70 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _discover = await Recipes.GetDiscoverRecipesAsync();
-        _myRecipes = await Recipes.GetMyRecipesAsync();
-        _inventory = await Inventory.GetInventoryAsync();
-        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
-
-        foreach (var r in _myRecipes.Concat(_discover))
+        _loadError = null;
+        try
         {
-            r.IsFavorite = favIds.Contains(r.Id);
+            var discoverTask = Recipes.GetDiscoverRecipesAsync();
+            var mineTask = Recipes.GetMyRecipesAsync();
+            var inventoryTask = Inventory.GetInventoryAsync();
+            var favTask = Favorites.GetFavoriteRecipeIdsAsync();
+
+            await Task.WhenAll(discoverTask, mineTask, inventoryTask, favTask);
+
+            _discover = await discoverTask;
+            _myRecipes = await mineTask;
+            _inventory = await inventoryTask;
+            var favIds = await favTask;
+
+            foreach (var r in _myRecipes.Concat(_discover))
+            {
+                r.IsFavorite = favIds.Contains(r.Id);
+            }
+
+            _stats = new DashboardStats
+            {
+                TotalSavedRecipes = _myRecipes.Count,
+                TotalFavoriteRecipes = favIds.Count,
+                TotalKitchenIngredients = _inventory.Count,
+                TotalCustomRecipes = _myRecipes.Count(r => string.IsNullOrWhiteSpace(r.SourceUrl))
+            };
+
+            _featured = _discover.FirstOrDefault() ?? _myRecipes.FirstOrDefault();
+
+            var combined = _myRecipes.Concat(_discover).GroupBy(r => r.Id).Select(g => g.First()).ToList();
+            var analyses = combined.Select(r => Matcher.AnalyzeRecipe(r, _inventory)).ToList();
+            _strictReadyCount = analyses.Count(a => a.CanMakeStrictly);
+            _almostThereCount = analyses.Count(a => !a.CanMakeStrictly && a.MissingRequired.Count is >= 1 and <= 2);
         }
-
-        _stats = new DashboardStats
+        catch (Exception ex)
         {
-            TotalSavedRecipes = _myRecipes.Count,
-            TotalFavoriteRecipes = favIds.Count,
-            TotalKitchenIngredients = _inventory.Count,
-            TotalCustomRecipes = _myRecipes.Count(r => string.IsNullOrWhiteSpace(r.SourceUrl))
-        };
-
-        _featured = _discover.FirstOrDefault() ?? _myRecipes.FirstOrDefault();
-
-        var combined = _myRecipes.Concat(_discover).GroupBy(r => r.Id).Select(g => g.First()).ToList();
-        var analyses = combined.Select(r => Matcher.AnalyzeRecipe(r, _inventory)).ToList();
-        _strictReadyCount = analyses.Count(a => a.CanMakeStrictly);
-        _almostThereCount = analyses.Count(a => !a.CanMakeStrictly && a.MissingRequired.Count is >= 1 and <= 2);
-
-        _loading = false;
+            _loadError = $"Unable to load your cookbook: {ex.Message}";
+            Toast.ShowError("Failed to refresh cookbook overview.");
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private async Task ToggleFav(Recipe recipe)
     {
-        if (recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(recipe.Id);
-        else await Favorites.AddFavoriteAsync(recipe.Id);
-        recipe.IsFavorite = !recipe.IsFavorite;
-        _stats.TotalFavoriteRecipes = _myRecipes.Concat(_discover).DistinctBy(r => r.Id).Count(r => r.IsFavorite);
+        var previous = recipe.IsFavorite;
+        try
+        {
+            recipe.IsFavorite = !previous;
+            if (previous) await Favorites.RemoveFavoriteAsync(recipe.Id);
+            else await Favorites.AddFavoriteAsync(recipe.Id);
+            _stats.TotalFavoriteRecipes = _myRecipes.Concat(_discover).DistinctBy(r => r.Id).Count(r => r.IsFavorite);
+        }
+        catch (Exception ex)
+        {
+            recipe.IsFavorite = previous;
+            Toast.ShowError(ex.Message);
+        }
     }
 
-    private string GetGreeting()
+    private static string GetGreeting()
     {
         var hour = DateTime.Now.Hour;
         if (hour < 12) return "Good morning";
@@ -203,7 +254,8 @@
 
     private string GetFirstName()
     {
-        var name = Auth.CurrentSession?.Name ?? "Chef";
-        return name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
+        var name = Auth.CurrentSession?.Name;
+        if (string.IsNullOrWhiteSpace(name)) return "Chef";
+        return name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Chef";
     }
 }

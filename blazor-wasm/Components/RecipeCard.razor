@@ -1,17 +1,18 @@
 <article @onclick="OnCardClicked"
-         class="group flex flex-col bg-white border border-sand rounded-xl overflow-hidden cursor-pointer transition-transform duration-200 hover:-translate-y-0.5">
+         class="group flex flex-col bg-white border border-sand rounded-xl overflow-hidden cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-md hover:border-olive/30">
     <div class="relative aspect-[4/3] w-full overflow-hidden bg-cream">
-        @if (!string.IsNullOrWhiteSpace(Recipe.ImageUrl))
+        @if (!string.IsNullOrWhiteSpace(Recipe.ImageUrl) && !_imgFailed)
         {
             <img src="@Recipe.ImageUrl"
                  alt="@Recipe.Title"
                  referrerpolicy="no-referrer"
-                 class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                 @onerror="() => _imgFailed = true"
+                 class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
         }
         else
         {
             <div class="w-full h-full flex items-center justify-center p-6 text-center bg-cream">
-                <span class="font-serif text-sm text-charcoal">@Recipe.Title</span>
+                <span class="font-serif text-base text-charcoal/80">@Recipe.Title</span>
             </div>
         }
 
@@ -21,8 +22,8 @@
                     @onclick="OnFavoriteClicked"
                     @onclick:stopPropagation="true"
                     aria-label="@(Recipe.IsFavorite ? "Remove from favorites" : "Add to favorites")"
-                    class="absolute top-3 right-3 w-10 h-10 rounded-full bg-ivory/90 border border-sand flex items-center justify-center text-charcoal hover:bg-white transition-colors">
-                <span class="@(Recipe.IsFavorite ? "text-terracotta" : "text-umber") text-base">
+                    class="absolute top-3 right-3 w-10 h-10 rounded-full bg-ivory/90 backdrop-blur-sm border border-sand flex items-center justify-center text-charcoal hover:bg-white hover:scale-105 active:scale-90 transition-all duration-200 shadow-sm">
+                <span class="@(Recipe.IsFavorite ? "text-terracotta" : "text-umber") text-base leading-none">
                     @(Recipe.IsFavorite ? "♥" : "♡")
                 </span>
             </button>
@@ -69,6 +70,13 @@
     [Parameter] public EventCallback<Recipe> OnToggleFavorite { get; set; }
     [Parameter] public List<RecipeIngredient>? MissingIngredients { get; set; }
     [Parameter] public bool ShowFavoriteButton { get; set; } = true;
+
+    private bool _imgFailed;
+
+    protected override void OnParametersSet()
+    {
+        _imgFailed = false;
+    }
 
     private Task OnCardClicked() => OnSelect.InvokeAsync(Recipe);
     private Task OnFavoriteClicked() => OnToggleFavorite.InvokeAsync(Recipe);

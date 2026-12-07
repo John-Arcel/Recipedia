@@ -3,12 +3,18 @@
 
 @if (Toast.Toasts.Count > 0)
 {
-    <div class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0">
+    <div class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full px-4 sm:px-0 pointer-events-none">
         @foreach (var item in Toast.Toasts)
         {
-            <div class="flex items-start justify-between gap-3 px-4 py-3 rounded-lg border shadow-sm bg-ivory @(item.Type == "success" ? "border-olive/40" : "border-terracotta/50")">
-                <p class="text-sm text-charcoal">@item.Message</p>
-                <button type="button" @onclick="() => Toast.Dismiss(item.Id)" class="text-xs text-umber hover:text-charcoal">
+            <div @key="item.Id"
+                 class="pointer-events-auto animate-toast-enter flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-md bg-ivory/95 backdrop-blur-sm @(item.Type == "success" ? "border-olive/40" : "border-terracotta/50")">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0 @(item.Type == "success" ? "bg-olive" : "bg-terracotta")"></span>
+                    <p class="text-sm text-charcoal truncate">@item.Message</p>
+                </div>
+                <button type="button"
+                        @onclick="() => Toast.Dismiss(item.Id)"
+                        class="text-xs font-medium text-umber hover:text-charcoal shrink-0">
                     Dismiss
                 </button>
             </div>

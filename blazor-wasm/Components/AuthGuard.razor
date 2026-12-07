@@ -1,13 +1,20 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
+@implements IDisposable
 
-@if (Auth.IsAuthenticated)
+@if (!Auth.IsInitialized)
+{
+    <div class="py-16 flex items-center justify-center">
+        <div class="w-6 h-6 rounded-full border-2 border-sand border-t-olive animate-spin"></div>
+    </div>
+}
+else if (Auth.IsAuthenticated)
 {
     @ChildContent
 }
 else
 {
-    <div class="py-16 text-center text-sm text-umber">Redirecting to Sign In...</div>
+    <div class="py-16 text-center text-sm text-umber animate-page-enter">Redirecting to Sign In...</div>
 }
 
 @code {
@@ -15,9 +22,29 @@ else
 
     protected override void OnInitialized()
     {
-        if (!Auth.IsAuthenticated)
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+        RedirectIfUnauthenticated();
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(() =>
+        {
+            RedirectIfUnauthenticated();
+            StateHasChanged();
+        });
+    }
+
+    private void RedirectIfUnauthenticated()
+    {
+        if (Auth.IsInitialized && !Auth.IsAuthenticated)
         {
             Nav.NavigateTo("/login", replace: true);
         }
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
     }
 }

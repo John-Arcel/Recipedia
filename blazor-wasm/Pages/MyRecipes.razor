@@ -5,6 +5,7 @@
 @inject FavoriteService Favorites
 @inject IngredientMatcherService Matcher
 @inject NavigationManager Nav
+@inject ToastService Toast
 
 <PageTitle>My Recipes — Recipedia</PageTitle>
 
@@ -14,31 +15,49 @@
             <div>
                 <p class="text-xs uppercase tracking-widest text-olive font-medium">Personal Cookbook</p>
                 <h1 class="mt-1.5 font-serif text-3xl font-semibold">My Recipes</h1>
-                <p class="mt-1.5 text-sm text-umber">Your custom creations and imported recipes.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <button type="button" @onclick="() => _whatIHave = !_whatIHave"
-                        class="px-4 py-2 text-sm font-medium rounded-lg border @(_whatIHave ? "bg-olive border-olive text-white" : "bg-white border-sand text-charcoal")">
+                        class="px-4 py-2 text-sm font-medium rounded-lg border @(_whatIHave ? "bg-olive border-olive text-white shadow-sm" : "bg-white border-sand text-charcoal hover:bg-cream")">
                     What I Have: @(_whatIHave ? "ON" : "OFF")
                 </button>
-                <a href="/recipes/import" class="px-4 py-2 text-sm font-medium bg-white border border-sand rounded-lg">Import URL</a>
-                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">New Recipe</a>
+                <a href="/recipes/import" class="px-4 py-2 text-sm font-medium bg-white hover:bg-cream border border-sand rounded-lg">Import URL</a>
+                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">New Recipe</a>
             </div>
         </div>
 
         <input type="search" @bind="_search" @bind:event="oninput" placeholder="Search your recipes..."
-               class="max-w-md w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg" />
+               class="max-w-md w-full px-3.5 py-2 text-sm bg-white border border-sand rounded-lg focus:outline-none focus:border-olive" />
+
+        @if (!string.IsNullOrWhiteSpace(_loadError))
+        {
+            <div class="bg-terracotta/10 border border-terracotta/30 rounded-xl p-5 flex items-center justify-between gap-4">
+                <p class="text-sm text-terracotta">@_loadError</p>
+                <button type="button" @onclick="LoadAsync" class="px-4 py-2 text-xs font-medium text-white bg-terracotta rounded-lg">Retry</button>
+            </div>
+        }
 
         @if (_loading)
         {
-            <p class="text-sm text-umber">Loading your recipes...</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                @for (int i = 0; i < 3; i++)
+                {
+                    <div class="bg-white border border-sand rounded-xl overflow-hidden animate-pulse">
+                        <div class="aspect-[4/3] bg-cream"></div>
+                        <div class="p-5 space-y-3">
+                            <div class="h-3 w-24 bg-sand/70 rounded"></div>
+                            <div class="h-5 w-3/4 bg-sand/70 rounded"></div>
+                        </div>
+                    </div>
+                }
+            </div>
         }
         else if (VisibleRecipes.Count == 0)
         {
             <div class="bg-white border border-sand rounded-xl p-10 text-center">
                 <h3 class="font-serif text-xl font-semibold">No recipes found</h3>
                 <p class="mt-2 text-sm text-umber">Create a recipe manually or import one from a website.</p>
-                <a href="/recipes/new" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive rounded-lg">Create Recipe</a>
+                <a href="/recipes/new" class="inline-block mt-4 px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Create Recipe</a>
             </div>
         }
         else
@@ -59,15 +78,38 @@
     private string _search = string.Empty;
     private bool _whatIHave;
     private bool _loading = true;
+    private string? _loadError;
 
     protected override async Task OnInitializedAsync()
     {
         if (!Auth.IsAuthenticated) return;
-        _mine = await Recipes.GetMyRecipesAsync();
-        _inventory = await Inventory.GetInventoryAsync();
-        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
-        foreach (var r in _mine) r.IsFavorite = favIds.Contains(r.Id);
-        _loading = false;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        try
+        {
+            var mineTask = Recipes.GetMyRecipesAsync();
+            var invTask = Inventory.GetInventoryAsync();
+            var favTask = Favorites.GetFavoriteRecipeIdsAsync();
+            await Task.WhenAll(mineTask, invTask, favTask);
+
+            _mine = await mineTask;
+            _inventory = await invTask;
+            var favIds = await favTask;
+            foreach (var r in _mine) r.IsFavorite = favIds.Contains(r.Id);
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Unable to load your recipes: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private List<Recipe> VisibleRecipes
@@ -88,8 +130,17 @@
 
     private async Task ToggleFav(Recipe recipe)
     {
-        if (recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(recipe.Id);
-        else await Favorites.AddFavoriteAsync(recipe.Id);
-        recipe.IsFavorite = !recipe.IsFavorite;
+        var previous = recipe.IsFavorite;
+        try
+        {
+            recipe.IsFavorite = !previous;
+            if (previous) await Favorites.RemoveFavoriteAsync(recipe.Id);
+            else await Favorites.AddFavoriteAsync(recipe.Id);
+        }
+        catch (Exception ex)
+        {
+            recipe.IsFavorite = previous;
+            Toast.ShowError(ex.Message);
+        }
     }
 }
