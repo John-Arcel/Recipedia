@@ -6,6 +6,8 @@
     "css:watch": "npx tailwindcss -i ./Styles/app.css -o ./wwwroot/css/app.css --watch"
   },
   "devDependencies": {
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.34",
     "tailwindcss": "^3.4.14"
   }
 }

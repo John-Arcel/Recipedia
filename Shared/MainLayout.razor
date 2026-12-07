@@ -9,34 +9,29 @@
     <div class="min-h-screen bg-ivory text-charcoal flex flex-col">
         @if (!IsAuthRoute && !IsCookingRoute)
         {
-            <header class="sticky top-0 z-40 bg-ivory/95 backdrop-blur-sm border-b border-sand">
+            <header class="sticky top-0 z-40 bg-ivory/95 backdrop-blur-md border-b border-sand">
                 <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
                     <a href="/" class="font-serif text-2xl font-semibold tracking-tight text-charcoal whitespace-nowrap shrink-0">
                         Recipedia
                     </a>
                     <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-umber">
-                        <a href="/" class="hover:text-charcoal whitespace-nowrap">Home</a>
-                        <a href="/discover" class="hover:text-charcoal whitespace-nowrap">Discover</a>
-                        <a href="/#features" class="hover:text-charcoal whitespace-nowrap">Features</a>
-                        @if (Auth.IsAuthenticated)
-                        {
-                            <a href="/overview" class="hover:text-charcoal whitespace-nowrap">My Cookbook</a>
-                        }
-                        else
-                        {
-                            <a href="/login" class="hover:text-charcoal whitespace-nowrap">Sign In</a>
-                        }
+                        <a href="/#importer" class="nav-underline hover:text-charcoal whitespace-nowrap shrink-0">URL Importer</a>
+                        <a href="/#features" class="nav-underline hover:text-charcoal whitespace-nowrap shrink-0">Cookbook</a>
+                        <a href="/#workflow" class="nav-underline hover:text-charcoal whitespace-nowrap shrink-0">How It Works</a>
                     </nav>
-                    <div class="flex items-center shrink-0">
+                    <div class="flex items-center gap-3 shrink-0">
                         @if (Auth.IsAuthenticated)
                         {
-                            <a href="/overview" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap shadow-sm">
+                            <a href="/overview" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap shrink-0 shadow-sm hover:-translate-y-0.5 active:translate-y-0">
                                 Open Cookbook
                             </a>
                         }
                         else
                         {
-                            <a href="/register" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap shadow-sm">
+                            <a href="/login" class="px-3.5 py-2 text-sm font-medium text-charcoal hover:text-olive whitespace-nowrap shrink-0">
+                                Sign In
+                            </a>
+                            <a href="/register" class="px-5 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg whitespace-nowrap shrink-0 shadow-sm hover:-translate-y-0.5 active:translate-y-0">
                                 Get Started
                             </a>
                         }
@@ -191,7 +186,7 @@ else
     private bool _menuOpen;
     private string _quickSearch = string.Empty;
 
-    private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].TrimEnd('/');
+    private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
     private bool IsAuthRoute => CurrentPath is "/login" or "/register";
     private bool IsCookingRoute => CurrentPath.StartsWith("/cook/", StringComparison.OrdinalIgnoreCase);
     private bool IsPublicRoute => CurrentPath is "/" or "" || IsAuthRoute || IsCookingRoute;

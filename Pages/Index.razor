@@ -1,144 +1,381 @@
 @page "/"
-@inject RecipeService Recipes
-@inject NavigationManager Nav
+@inject AuthService Auth
+@inject IngredientMatcherService Matcher
 
-<PageTitle>Recipedia — Your recipes. Your kitchen. Your inspiration.</PageTitle>
+<PageTitle>Recipedia — Online Cookbook &amp; URL-to-Step-by-Step Recipe Studio</PageTitle>
 
-<section class="max-w-7xl mx-auto px-6 py-14 lg:py-20">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-        <div class="lg:col-span-5">
-            <p class="text-xs uppercase tracking-widest text-olive font-medium">
-                Digital Cookbook &amp; Kitchen Pantry
+<!-- Hero Section -->
+<section class="max-w-7xl mx-auto px-6 pt-12 pb-16 lg:pt-20 lg:pb-24">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
+        <div class="lg:col-span-5 flex flex-col justify-center">
+            <p class="animate-hero-1 text-xs uppercase tracking-widest text-olive font-medium">
+                Online Cookbook &amp; Recipe Studio
             </p>
-            <h1 class="mt-4 font-serif text-4xl lg:text-5xl font-semibold text-charcoal leading-[1.1] tracking-tight">
-                Your recipes. Your kitchen. Your inspiration.
+            <h1 class="animate-hero-2 mt-4 font-serif text-[2.35rem] sm:text-5xl font-semibold text-charcoal leading-[1.08] tracking-tight text-balance">
+                Turn any recipe link into a calm, step-by-step cookbook.
             </h1>
-            <p class="mt-5 text-base lg:text-lg text-umber leading-relaxed max-w-xl">
-                Discover, organize, and save the recipes you love. Make the most of the ingredients you already have and bring your next meal to life with Recipedia.
+            <p class="animate-hero-3 mt-5 text-base lg:text-lg text-umber leading-relaxed max-w-xl">
+                Paste a recipe URL from anywhere on the web, extract clean ingredients and measurements automatically,
+                and cook from distraction-free step-by-step cards built for your kitchen.
             </p>
-            <div class="mt-8 flex flex-wrap items-center gap-4">
-                <a href="/register" class="px-6 py-3 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">
-                    Get Started
+            <div class="animate-hero-3 mt-8 flex flex-wrap items-center gap-4">
+                <a href="@(Auth.IsAuthenticated ? "/overview" : "/register")"
+                   class="px-6 py-3.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0">
+                    @(Auth.IsAuthenticated ? "Open My Cookbook" : "Create Free Cookbook")
                 </a>
-                <a href="/discover" class="px-6 py-3 text-sm font-medium text-charcoal bg-cream hover:bg-sand border border-sand rounded-lg">
-                    Explore Recipes
+                <a href="/#importer"
+                   class="px-5 py-3.5 text-sm font-medium text-charcoal bg-cream hover:bg-sand border border-sand rounded-lg whitespace-nowrap shrink-0">
+                    See URL Converter
                 </a>
+            </div>
+            <div class="animate-hero-3 mt-8 pt-6 border-t border-sand flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-umber">
+                <span>URL-to-Recipe Extraction</span>
+                <span aria-hidden="true">·</span>
+                <span>Live Serving Scaling</span>
+                <span aria-hidden="true">·</span>
+                <span>Step-by-Step Cooking Mode</span>
             </div>
         </div>
 
-        <div class="lg:col-span-7">
-            <div class="aspect-[16/9] w-full rounded-2xl overflow-hidden border border-sand bg-cream shadow-sm">
+        <div class="lg:col-span-7 flex flex-col">
+            <div class="group relative aspect-[16/10] lg:aspect-auto lg:h-full min-h-[340px] w-full rounded-2xl overflow-hidden border border-sand bg-cream shadow-sm animate-media-unveil">
                 <img src="images/hero_culinary_table.jpg"
                      alt="Handmade pappardelle pasta with blistered cherry tomatoes and crusty sourdough bread"
-                     class="w-full h-full object-cover" />
+                     referrerpolicy="no-referrer"
+                     class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]" />
+                <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal/85 via-charcoal/45 to-transparent p-6 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div class="text-ivory">
+                        <p class="text-xs uppercase tracking-widest text-sand">Saved to Personal Cookbook</p>
+                        <p class="mt-1 font-serif text-xl sm:text-2xl font-semibold">
+                            Blistered Cherry Tomato &amp; Basil Pappardelle
+                        </p>
+                    </div>
+                    <div class="text-xs font-mono text-ivory/90 tabular-nums shrink-0">
+                        30 min · 4 servings · 5 steps
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </section>
 
-@if (_featured.Count > 0)
-{
-    <section class="border-t border-sand bg-cream/60 py-16">
-        <div class="max-w-7xl mx-auto px-6">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+<!-- Interactive App Showcase: URL -> Structured Cookbook -> Step-by-Step Mode -->
+<section id="importer" class="border-t border-sand bg-cream/60 py-20 lg:py-24">
+    <div class="max-w-7xl mx-auto px-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div class="lg:col-span-5 space-y-6">
                 <div>
-                    <p class="text-xs uppercase tracking-widest text-olive font-medium">From the Kitchen</p>
-                    <h2 class="mt-2 font-serif text-3xl font-semibold text-charcoal">Seasonal Favorites to Cook Tonight</h2>
+                    <p class="text-xs uppercase tracking-widest text-olive font-medium">
+                        01. Live Product Showcase
+                    </p>
+                    <h2 class="mt-2 font-serif text-3xl lg:text-4xl font-semibold text-charcoal text-balance">
+                        From cluttered recipe webpage to clean cooking steps.
+                    </h2>
+                    <p class="mt-4 text-sm sm:text-base text-umber leading-relaxed">
+                        Skip life stories and pop-up ads. Recipedia reads Schema.org recipe data from any URL, structures
+                        every ingredient for live serving scaling, and turns instructions into calm, focused steps.
+                    </p>
                 </div>
-                <a href="/discover" class="text-sm font-medium text-olive hover:underline">
-                    Browse all recipes →
-                </a>
+
+                <div class="space-y-2.5">
+                    <p class="text-xs font-medium text-charcoal">Try selecting a sample recipe link:</p>
+                    <div class="flex flex-col gap-2">
+                        @foreach (var item in ShowcaseRecipes)
+                        {
+                            var active = item.Id == _active.Id;
+                            <button type="button"
+                                    @onclick="() => SelectShowcase(item)"
+                                    class="w-full text-left px-4 py-3 rounded-xl border transition-all duration-200 @(active ? "bg-white border-olive shadow-sm translate-x-1" : "bg-ivory/80 border-sand hover:bg-white hover:border-olive/40")">
+                                <div class="flex items-center justify-between gap-3">
+                                    <span class="text-sm font-medium text-charcoal">@item.Label</span>
+                                    <span class="text-xs font-mono text-umber tabular-nums">
+                                        @(item.PrepTime + item.CookTime) min
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-xs font-mono text-umber truncate">@item.SourceUrl</p>
+                            </button>
+                        }
+                    </div>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-                @foreach (var recipe in _featured.Take(3))
-                {
-                    <RecipeCard Recipe="recipe" ShowFavoriteButton="false" OnSelect="OpenRecipe" />
-                }
+            <!-- Interactive App Preview Frame -->
+            <div class="lg:col-span-7">
+                <div class="bg-white border border-sand rounded-2xl overflow-hidden shadow-sm">
+                    <div class="px-5 py-3.5 bg-cream/80 border-b border-sand flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span class="text-xs font-medium text-olive shrink-0">URL Imported</span>
+                            <span aria-hidden="true" class="text-umber/50">·</span>
+                            <span class="text-xs font-mono text-umber truncate">@_active.SourceUrl</span>
+                        </div>
+                        <span class="text-xs font-mono text-charcoal tabular-nums shrink-0">
+                            @_active.Category
+                        </span>
+                    </div>
+
+                    <div @key="_active.Id" class="p-6 sm:p-7 space-y-6 animate-step-switch">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sand">
+                            <div class="flex items-center gap-4">
+                                <div class="w-16 h-16 rounded-xl overflow-hidden bg-cream border border-sand shrink-0">
+                                    <img src="@_active.ImageUrl"
+                                         alt="@_active.Title"
+                                         referrerpolicy="no-referrer"
+                                         class="w-full h-full object-cover" />
+                                </div>
+                                <div>
+                                    <h3 class="font-serif text-xl font-semibold text-charcoal leading-snug">
+                                        @_active.Title
+                                    </h3>
+                                    <p class="mt-1 text-xs text-umber tabular-nums">
+                                        Prep @_active.PrepTime min · Cook @_active.CookTime min · @_active.Steps.Count steps
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2 bg-cream border border-sand rounded-lg px-2.5 py-1.5 shrink-0 self-start sm:self-center">
+                                <button type="button"
+                                        @onclick="() => _servings = Math.Max(1, _servings - 1)"
+                                        aria-label="Decrease servings"
+                                        class="w-7 h-7 rounded hover:bg-sand text-sm font-medium">
+                                    -
+                                </button>
+                                <span class="text-xs font-mono tabular-nums px-1 whitespace-nowrap">
+                                    @_servings servings
+                                </span>
+                                <button type="button"
+                                        @onclick="() => _servings = Math.Min(20, _servings + 1)"
+                                        aria-label="Increase servings"
+                                        class="w-7 h-7 rounded hover:bg-sand text-sm font-medium">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                            <div class="md:col-span-5 space-y-2.5">
+                                <p class="text-xs uppercase tracking-wider text-umber font-medium">
+                                    Scaled Ingredients
+                                </p>
+                                <ul class="divide-y divide-sand border border-sand rounded-xl bg-ivory/60">
+                                    @for (int i = 0; i < _active.Ingredients.Count; i++)
+                                    {
+                                        var idx = i;
+                                        var ing = _active.Ingredients[idx];
+                                        var done = _checkedIngs.Contains(idx);
+                                        <li>
+                                            <button type="button"
+                                                    @onclick="() => ToggleIngredient(idx)"
+                                                    class="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left hover:bg-white transition-colors">
+                                                <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 @(done ? "bg-olive border-olive text-white" : "border-umber/40 bg-white")">
+                                                    @(done ? "✓" : "")
+                                                </span>
+                                                <span class="text-xs @(done ? "line-through text-umber" : "text-charcoal")">
+                                                    <span class="font-mono font-medium tabular-nums">
+                                                        @Matcher.FormatScaledQuantity(ing.Quantity, ScaleFactor) @ing.Unit
+                                                    </span>
+                                                    @ing.Name
+                                                </span>
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+
+                            <div class="md:col-span-7 flex flex-col justify-between bg-ivory border border-sand rounded-xl p-5">
+                                <div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs uppercase tracking-wider text-olive font-medium">
+                                            Step-by-Step Mode
+                                        </span>
+                                        <span class="font-mono text-xs text-umber tabular-nums">
+                                            Step @(_stepIndex + 1) of @_active.Steps.Count
+                                        </span>
+                                    </div>
+                                    <div class="mt-2.5 h-1.5 bg-sand rounded-full overflow-hidden">
+                                        <div class="h-full bg-olive transition-all duration-300 ease-out"
+                                             style="width: @ProgressPercent%"></div>
+                                    </div>
+                                    <p @key="@($"{_active.Id}-{_stepIndex}")"
+                                       class="mt-5 text-base sm:text-lg text-charcoal leading-relaxed animate-step-switch">
+                                        @_active.Steps[_stepIndex]
+                                    </p>
+                                </div>
+
+                                <div class="mt-6 pt-4 border-t border-sand flex items-center justify-between gap-3">
+                                    <button type="button"
+                                            disabled="@(_stepIndex == 0)"
+                                            @onclick="() => _stepIndex = Math.Max(0, _stepIndex - 1)"
+                                            class="px-3.5 py-2 text-xs font-medium bg-cream hover:bg-sand disabled:opacity-40 rounded-lg">
+                                        Previous Step
+                                    </button>
+                                    <button type="button"
+                                            @onclick="NextStep"
+                                            class="px-4 py-2 text-xs font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm">
+                                        @(_stepIndex == _active.Steps.Count - 1 ? "Restart Demo" : "Next Step")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-    </section>
-}
+    </div>
+</section>
 
-<section id="features" class="max-w-7xl mx-auto px-6 py-20">
+<!-- Bento Capabilities Showcase -->
+<section id="features" class="max-w-7xl mx-auto px-6 py-20 lg:py-24">
     <div class="max-w-2xl mb-12">
         <p class="text-xs uppercase tracking-widest text-olive font-medium">Crafted for Home Cooks</p>
-        <h2 class="mt-2 font-serif text-3xl lg:text-4xl font-semibold text-charcoal">
-            Everything your cookbook and pantry need in one calm place.
+        <h2 class="mt-2 font-serif text-3xl lg:text-4xl font-semibold text-charcoal text-balance">
+            Everything your personal cookbook needs, without the noise.
         </h2>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-6 gap-6">
-        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
-            <h3 class="font-serif text-2xl font-semibold text-charcoal">What I Have</h3>
-            <p class="mt-2.5 text-sm text-umber leading-relaxed">
-                Flip on What I Have to match your kitchen inventory against every recipe. See dishes ready to cook now plus Almost There recipes missing just one or two staples.
-            </p>
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div class="md:col-span-7 bg-white border border-sand rounded-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300">
+            <div class="sm:col-span-7 p-7 flex flex-col justify-between">
+                <div>
+                    <p class="text-xs uppercase tracking-widest text-olive font-medium">Personal Cookbook</p>
+                    <h3 class="mt-2 font-serif text-2xl font-semibold text-charcoal">
+                        Your private archive of tested dishes
+                    </h3>
+                    <p class="mt-3 text-sm text-umber leading-relaxed">
+                        Organize family recipes and web imports in one searchable collection with custom photography,
+                        prep and cook times, and optional ingredient flags.
+                    </p>
+                </div>
+                <p class="mt-6 text-xs text-umber">Search by dish, category, or ingredient</p>
+            </div>
+            <div class="sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:h-full bg-cream overflow-hidden">
+                <img src="images/recipe_herb_roast_chicken.jpg"
+                     alt="Roast chicken with thyme and charred lemon"
+                     referrerpolicy="no-referrer"
+                     class="w-full h-full object-cover" />
+            </div>
         </div>
-        <div class="md:col-span-3 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
-            <h3 class="font-serif text-2xl font-semibold text-charcoal">Personal Cookbook</h3>
-            <p class="mt-2.5 text-sm text-umber leading-relaxed">
-                Build your collection with structured ingredients, clear step-by-step instructions, cover photography, and live serving scaling.
-            </p>
+
+        <div class="md:col-span-5 bg-white border border-sand rounded-2xl p-7 flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-olive font-medium">URL-to-Recipe Engine</p>
+                <h3 class="mt-2 font-serif text-2xl font-semibold text-charcoal">
+                    Import from any webpage or pasted text
+                </h3>
+                <p class="mt-3 text-sm text-umber leading-relaxed">
+                    Paste a URL to extract Schema.org structured data into an editable draft, or paste plain recipe
+                    notes and let Recipedia parse quantities, units, and steps automatically.
+                </p>
+            </div>
+            <p class="mt-6 text-xs font-mono text-olive">JSON-LD &amp; Plain-Text Parsing</p>
         </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
-            <h3 class="font-serif text-xl font-semibold text-charcoal">Recipe Importer</h3>
-            <p class="mt-2 text-sm text-umber leading-relaxed">
-                Paste any recipe link to extract ingredients, timing, and steps automatically, then refine every detail before saving.
-            </p>
-        </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
-            <h3 class="font-serif text-xl font-semibold text-charcoal">Kitchen Inventory</h3>
-            <p class="mt-2 text-sm text-umber leading-relaxed">
-                Keep track of vegetables, dairy, grains, and spices by category and quantity so meal planning starts with what is on your shelf.
-            </p>
-        </div>
-        <div class="md:col-span-2 bg-white border border-sand rounded-xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
+
+        <div class="md:col-span-4 bg-white border border-sand rounded-2xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300">
             <h3 class="font-serif text-xl font-semibold text-charcoal">Interactive Cooking Mode</h3>
-            <p class="mt-2 text-sm text-umber leading-relaxed">
-                Step through instructions in large, distraction-free typography with an interactive ingredient prep checklist and clear progress.
+            <p class="mt-2.5 text-sm text-umber leading-relaxed">
+                Follow one clear step at a time in high-contrast typography with a live progress bar and a
+                tap-to-check ingredient checklist beside you.
+            </p>
+        </div>
+
+        <div class="md:col-span-4 bg-white border border-sand rounded-2xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300">
+            <h3 class="font-serif text-xl font-semibold text-charcoal">Dynamic Serving Scaling</h3>
+            <p class="mt-2.5 text-sm text-umber leading-relaxed">
+                Cooking for two instead of six? Adjust servings with one tap and watch every ingredient quantity
+                recalculate cleanly without altering the original recipe.
+            </p>
+        </div>
+
+        <div class="md:col-span-4 bg-white border border-sand rounded-2xl p-7 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300">
+            <h3 class="font-serif text-xl font-semibold text-charcoal">Kitchen Pantry &amp; What I Have</h3>
+            <p class="mt-2.5 text-sm text-umber leading-relaxed">
+                Track staples in your fridge and pantry by quantity and unit, then filter your cookbook to dishes
+                you can make right now.
             </p>
         </div>
     </div>
 </section>
 
-<section class="border-t border-sand bg-cream/60 py-20">
+<!-- Three-Step Workflow -->
+<section id="workflow" class="border-t border-sand bg-cream/60 py-20">
     <div class="max-w-7xl mx-auto px-6">
         <div class="max-w-xl mb-12">
             <p class="text-xs uppercase tracking-widest text-olive font-medium">How It Works</p>
-            <h2 class="mt-2 font-serif text-3xl font-semibold text-charcoal">Three quiet steps from pantry to table.</h2>
+            <h2 class="mt-2 font-serif text-3xl font-semibold text-charcoal text-balance">
+                Three quiet steps from recipe link to dinner table.
+            </h2>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div class="border-t border-sand pt-6">
                 <span class="font-mono text-xs text-olive font-medium">01.</span>
-                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">Discover and save recipes</h3>
-                <p class="mt-2 text-sm text-umber leading-relaxed">Explore seasonal dishes, import favorites from the web, or write your own family recipes.</p>
+                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">
+                    Paste a recipe URL or write your own
+                </h3>
+                <p class="mt-2 text-sm text-umber leading-relaxed">
+                    Drop in any recipe webpage link or build a custom dish from scratch with cover photography.
+                </p>
             </div>
             <div class="border-t border-sand pt-6">
                 <span class="font-mono text-xs text-olive font-medium">02.</span>
-                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">Manage the ingredients in your kitchen</h3>
-                <p class="mt-2 text-sm text-umber leading-relaxed">Log what is currently in your fridge and pantry with quantities and units.</p>
+                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">
+                    Refine ingredients and scale servings
+                </h3>
+                <p class="mt-2 text-sm text-umber leading-relaxed">
+                    Review automatically parsed quantities, mark optional garnishes, and match against your pantry.
+                </p>
             </div>
             <div class="border-t border-sand pt-6">
                 <span class="font-mono text-xs text-olive font-medium">03.</span>
-                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">Find out what you can cook</h3>
-                <p class="mt-2 text-sm text-umber leading-relaxed">Activate What I Have to filter for meals ready right now, adjust servings, and cook step by step.</p>
+                <h3 class="mt-3 font-serif text-xl font-semibold text-charcoal">
+                    Cook step by step without distractions
+                </h3>
+                <p class="mt-2 text-sm text-umber leading-relaxed">
+                    Switch into Cooking Mode for large-type instructions, progress tracking, and prep checkboxes.
+                </p>
             </div>
         </div>
     </div>
 </section>
 
+<!-- Final Conversion Section -->
+<section class="border-t border-sand bg-ivory py-20">
+    <div class="max-w-3xl mx-auto px-6 text-center">
+        <p class="text-xs uppercase tracking-widest text-olive font-medium">Ready to Cook</p>
+        <h2 class="mt-3 font-serif text-3xl sm:text-4xl font-semibold text-charcoal text-balance">
+            Your recipes deserve better than cluttered browser tabs.
+        </h2>
+        <p class="mt-4 text-base text-umber max-w-xl mx-auto">
+            Start building your personal digital cookbook in seconds—free, private, and built for real kitchens.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+            <a href="@(Auth.IsAuthenticated ? "/overview" : "/register")"
+               class="px-6 py-3 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm hover:-translate-y-0.5 active:translate-y-0">
+                @(Auth.IsAuthenticated ? "Go to My Cookbook" : "Get Started")
+            </a>
+            @if (!Auth.IsAuthenticated)
+            {
+                <a href="/login"
+                   class="px-6 py-3 text-sm font-medium text-charcoal bg-cream hover:bg-sand border border-sand rounded-lg">
+                    Sign In
+                </a>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Quiet Footer -->
 <footer class="border-t border-sand bg-ivory py-12">
     <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
         <div class="max-w-sm">
             <span class="font-serif text-xl font-semibold text-charcoal">Recipedia</span>
-            <p class="mt-2 text-sm text-umber">Your personal digital cookbook and kitchen inventory companion.</p>
+            <p class="mt-2 text-sm text-umber">
+                Your personal online cookbook, URL recipe converter, and kitchen companion.
+            </p>
         </div>
         <div class="flex flex-wrap items-center gap-6 text-sm text-umber">
-            <a href="/" class="hover:text-charcoal">Home</a>
-            <a href="/discover" class="hover:text-charcoal">Discover</a>
+            <a href="/#importer" class="hover:text-charcoal">URL Importer</a>
             <a href="/#features" class="hover:text-charcoal">Features</a>
+            <a href="/#workflow" class="hover:text-charcoal">How It Works</a>
             <a href="/login" class="hover:text-charcoal">Sign In</a>
             <a href="/register" class="hover:text-charcoal">Get Started</a>
         </div>
@@ -147,19 +384,118 @@
 </footer>
 
 @code {
-    private List<Recipe> _featured = [];
+    private sealed record ShowcaseIngredient(string Name, decimal Quantity, string Unit);
 
-    protected override async Task OnInitializedAsync()
+    private sealed record ShowcaseRecipe(
+        string Id,
+        string Label,
+        string SourceUrl,
+        string Title,
+        string Category,
+        int PrepTime,
+        int CookTime,
+        int DefaultServings,
+        string ImageUrl,
+        List<ShowcaseIngredient> Ingredients,
+        List<string> Steps);
+
+    private static readonly List<ShowcaseRecipe> ShowcaseRecipes =
+    [
+        new ShowcaseRecipe(
+            "pappardelle",
+            "Tomato Pappardelle",
+            "https://cooking.example.com/recipes/blistered-tomato-pappardelle",
+            "Blistered Cherry Tomato & Basil Pappardelle",
+            "Main Courses",
+            10,
+            20,
+            4,
+            "images/hero_culinary_table.jpg",
+            [
+                new("pappardelle pasta", 400, "g"),
+                new("cherry tomatoes", 500, "g"),
+                new("olive oil", 3, "tbsp"),
+                new("garlic", 3, "cloves"),
+                new("parmesan cheese", 60, "g")
+            ],
+            [
+                "Bring a large pot of salted water to a rolling boil over high heat.",
+                "Warm olive oil in a wide skillet and blister whole cherry tomatoes for 4 minutes.",
+                "Add sliced garlic, gently pressing half the tomatoes to release their juices.",
+                "Toss al dente pasta with parmesan and a splash of pasta water until glossy."
+            ]),
+        new ShowcaseRecipe(
+            "shakshuka",
+            "Skillet Shakshuka",
+            "https://kitchenjournal.example.com/spiced-skillet-shakshuka",
+            "Spiced Skillet Shakshuka with Feta",
+            "Breakfast",
+            10,
+            22,
+            4,
+            "images/recipe_shakshuka_skillet.jpg",
+            [
+                new("eggs", 4, "pieces"),
+                new("tomatoes", 600, "g"),
+                new("red bell pepper", 1, "pieces"),
+                new("yellow onion", 1, "pieces"),
+                new("feta cheese", 75, "g")
+            ],
+            [
+                "Saute diced onion and red bell pepper in olive oil for 6 minutes until tender.",
+                "Stir in minced garlic, cumin, and smoked paprika until fragrant.",
+                "Pour in crushed tomatoes and simmer 10 minutes into a thick ragout.",
+                "Create four wells, crack in eggs, cover, and poach 5 to 7 minutes until set."
+            ]),
+        new ShowcaseRecipe(
+            "chicken",
+            "Roast Chicken",
+            "https://tablecraft.example.com/thyme-lemon-roast-chicken",
+            "Thyme & Charred Lemon Roast Chicken Thighs",
+            "Dinner",
+            15,
+            40,
+            4,
+            "images/recipe_herb_roast_chicken.jpg",
+            [
+                new("chicken thighs", 800, "g"),
+                new("shallots", 4, "pieces"),
+                new("lemon", 1, "pieces"),
+                new("garlic", 4, "cloves"),
+                new("olive oil", 2, "tbsp")
+            ],
+            [
+                "Preheat oven to 210°C (410°F) and pat chicken thighs thoroughly dry.",
+                "Arrange chicken, halved shallots, whole garlic, and halved lemon in a baking dish.",
+                "Roast uncovered for 40 minutes until skin is crisp and golden.",
+                "Squeeze roasted lemon over the pan and rest 5 minutes before serving."
+            ])
+    ];
+
+    private ShowcaseRecipe _active = ShowcaseRecipes[0];
+    private int _servings = ShowcaseRecipes[0].DefaultServings;
+    private int _stepIndex;
+    private readonly HashSet<int> _checkedIngs = [];
+
+    private decimal ScaleFactor => (decimal)_servings / _active.DefaultServings;
+    private int ProgressPercent => (int)Math.Round((_stepIndex + 1) * 100.0 / _active.Steps.Count);
+
+    private void SelectShowcase(ShowcaseRecipe recipe)
     {
-        try
-        {
-            _featured = await Recipes.GetDiscoverRecipesAsync();
-        }
-        catch
-        {
-            _featured = RecipeService.GetEditorialSeedRecipes();
-        }
+        if (recipe.Id == _active.Id) return;
+        _active = recipe;
+        _servings = recipe.DefaultServings;
+        _stepIndex = 0;
+        _checkedIngs.Clear();
     }
 
-    private void OpenRecipe(Recipe recipe) => Nav.NavigateTo($"/recipes/{recipe.Id}");
+    private void ToggleIngredient(int idx)
+    {
+        if (!_checkedIngs.Remove(idx)) _checkedIngs.Add(idx);
+    }
+
+    private void NextStep()
+    {
+        _stepIndex = _stepIndex + 1 >= _active.Steps.Count ? 0 : _stepIndex + 1;
+    }
 }
