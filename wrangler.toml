@@ -1,0 +1,6 @@
+name = "recipedia"
+compatibility_date = "2026-12-08"
+
+[assets]
+directory = "./output/wwwroot"
+not_found_handling = "single-page-application"
