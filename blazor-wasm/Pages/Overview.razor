@@ -1,0 +1,209 @@
+@page "/overview"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject InventoryService Inventory
+@inject FavoriteService Favorites
+@inject IngredientMatcherService Matcher
+@inject NavigationManager Nav
+
+<PageTitle>Overview — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="space-y-10">
+        <section class="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-sand pb-8">
+            <div>
+                <p class="text-xs uppercase tracking-widest text-olive font-medium">Personal Cookbook Overview</p>
+                <h1 class="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-charcoal">
+                    @GetGreeting(), @GetFirstName()!
+                </h1>
+                <p class="mt-2 text-sm sm:text-base text-umber max-w-2xl">
+                    Your kitchen table is set. Browse your saved recipes, organize what is in your pantry, or see what you can prepare tonight.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2.5 shrink-0">
+                <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">Add Recipe</a>
+                <a href="/recipes/import" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Import Recipe</a>
+                <a href="/inventory" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Manage Inventory</a>
+                <a href="/discover" class="px-4 py-2 text-sm font-medium text-charcoal bg-white hover:bg-cream border border-sand rounded-lg">Explore Recipes</a>
+            </div>
+        </section>
+
+        <!-- Real Database Statistics -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-sand rounded-xl p-5">
+                <p class="text-xs text-umber font-medium">Total Saved Recipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalSavedRecipes</p>
+            </div>
+            <div class="bg-white border border-sand rounded-xl p-5">
+                <p class="text-xs text-umber font-medium">Favorite Recipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalFavoriteRecipes</p>
+            </div>
+            <div class="bg-white border border-sand rounded-xl p-5">
+                <p class="text-xs text-umber font-medium">Kitchen Ingredients</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalKitchenIngredients</p>
+            </div>
+            <div class="bg-white border border-sand rounded-xl p-5">
+                <p class="text-xs text-umber font-medium">Custom Recipes</p>
+                <p class="mt-2 font-serif text-3xl font-semibold tabular-nums">@_stats.TotalCustomRecipes</p>
+            </div>
+        </section>
+
+        <!-- What Can I Cook? + Featured Recipe -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div class="lg:col-span-5 bg-cream border border-sand rounded-xl p-7 flex flex-col justify-between">
+                <div>
+                    <h2 class="font-serif text-2xl font-semibold text-charcoal">What Can I Cook?</h2>
+                    <p class="mt-2 text-sm text-umber leading-relaxed">
+                        @if (_inventory.Count == 0)
+                        {
+                            <span>Add ingredients currently in your fridge and pantry to uncover recipes you can prepare right now.</span>
+                        }
+                        else
+                        {
+                            <span>You have @_inventory.Count ingredients stocked in your kitchen.</span>
+                        }
+                    </p>
+                    @if (_inventory.Count > 0)
+                    {
+                        <div class="mt-6 pt-5 border-t border-sand grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="font-serif text-2xl font-semibold text-olive tabular-nums">@_strictReadyCount</p>
+                                <p class="text-xs text-umber">Ready to cook now</p>
+                            </div>
+                            <div>
+                                <p class="font-serif text-2xl font-semibold text-terracotta tabular-nums">@_almostThereCount</p>
+                                <p class="text-xs text-umber">Almost there</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="mt-7 flex flex-wrap gap-3">
+                    <a href="/discover?whatihave=true" class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                        Open What I Have
+                    </a>
+                    <a href="/inventory" class="px-4 py-2.5 text-sm font-medium text-charcoal bg-white hover:bg-ivory border border-sand rounded-lg">
+                        Update Pantry
+                    </a>
+                </div>
+            </div>
+
+            @if (_featured is not null)
+            {
+                <div @onclick="@(() => Nav.NavigateTo($"/recipes/{_featured.Id}"))"
+                     class="lg:col-span-7 bg-white border border-sand rounded-xl overflow-hidden grid grid-cols-1 sm:grid-cols-12 cursor-pointer hover:border-olive/50">
+                    <div class="sm:col-span-6 aspect-[4/3] sm:aspect-auto sm:h-full bg-cream overflow-hidden">
+                        <img src="@_featured.ImageUrl" alt="@_featured.Title" class="w-full h-full object-cover" />
+                    </div>
+                    <div class="sm:col-span-6 p-7 flex flex-col justify-between">
+                        <div>
+                            <p class="text-xs uppercase tracking-widest text-olive font-medium">Featured Recipe</p>
+                            <h3 class="mt-2 font-serif text-2xl font-semibold text-charcoal">@_featured.Title</h3>
+                            <p class="mt-2 text-xs text-umber tabular-nums">@_featured.Category · @_featured.TotalTime min · @_featured.Servings servings</p>
+                            <p class="mt-3 text-sm text-umber line-clamp-3">@_featured.Description</p>
+                        </div>
+                        <span class="mt-6 text-sm font-medium text-olive">Read full recipe</span>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <!-- Recently Added -->
+        <section>
+            <h2 class="font-serif text-2xl font-semibold text-charcoal mb-5">Recently Added to Your Cookbook</h2>
+            @if (_loading)
+            {
+                <p class="text-sm text-umber">Loading your cookbook...</p>
+            }
+            else if (_myRecipes.Count == 0)
+            {
+                <div class="bg-white border border-sand rounded-xl p-10 text-center">
+                    <h3 class="font-serif text-xl font-semibold">Your cookbook is ready for its first recipe</h3>
+                    <p class="mt-2 text-sm text-umber">Create an original recipe or import one from a URL.</p>
+                    <div class="mt-5 flex justify-center gap-3">
+                        <a href="/recipes/new" class="px-4 py-2 text-sm font-medium text-white bg-olive rounded-lg">Create Recipe</a>
+                        <a href="/recipes/import" class="px-4 py-2 text-sm font-medium text-charcoal bg-cream rounded-lg">Import from URL</a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    @foreach (var recipe in _myRecipes.Take(4))
+                    {
+                        <RecipeCard Recipe="recipe" OnSelect="@(r => Nav.NavigateTo($"/recipes/{r.Id}"))" OnToggleFavorite="ToggleFav" />
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</AuthGuard>
+
+@code {
+    private DashboardStats _stats = new();
+    private List<Recipe> _myRecipes = [];
+    private List<Recipe> _discover = [];
+    private List<KitchenInventoryItem> _inventory = [];
+    private Recipe? _featured;
+    private int _strictReadyCount;
+    private int _almostThereCount;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _discover = await Recipes.GetDiscoverRecipesAsync();
+        _myRecipes = await Recipes.GetMyRecipesAsync();
+        _inventory = await Inventory.GetInventoryAsync();
+        var favIds = await Favorites.GetFavoriteRecipeIdsAsync();
+
+        foreach (var r in _myRecipes.Concat(_discover))
+        {
+            r.IsFavorite = favIds.Contains(r.Id);
+        }
+
+        _stats = new DashboardStats
+        {
+            TotalSavedRecipes = _myRecipes.Count,
+            TotalFavoriteRecipes = favIds.Count,
+            TotalKitchenIngredients = _inventory.Count,
+            TotalCustomRecipes = _myRecipes.Count(r => string.IsNullOrWhiteSpace(r.SourceUrl))
+        };
+
+        _featured = _discover.FirstOrDefault() ?? _myRecipes.FirstOrDefault();
+
+        var combined = _myRecipes.Concat(_discover).GroupBy(r => r.Id).Select(g => g.First()).ToList();
+        var analyses = combined.Select(r => Matcher.AnalyzeRecipe(r, _inventory)).ToList();
+        _strictReadyCount = analyses.Count(a => a.CanMakeStrictly);
+        _almostThereCount = analyses.Count(a => !a.CanMakeStrictly && a.MissingRequired.Count is >= 1 and <= 2);
+
+        _loading = false;
+    }
+
+    private async Task ToggleFav(Recipe recipe)
+    {
+        if (recipe.IsFavorite) await Favorites.RemoveFavoriteAsync(recipe.Id);
+        else await Favorites.AddFavoriteAsync(recipe.Id);
+        recipe.IsFavorite = !recipe.IsFavorite;
+        _stats.TotalFavoriteRecipes = _myRecipes.Concat(_discover).DistinctBy(r => r.Id).Count(r => r.IsFavorite);
+    }
+
+    private string GetGreeting()
+    {
+        var hour = DateTime.Now.Hour;
+        if (hour < 12) return "Good morning";
+        if (hour < 18) return "Good afternoon";
+        return "Good evening";
+    }
+
+    private string GetFirstName()
+    {
+        var name = Auth.CurrentSession?.Name ?? "Chef";
+        return name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
+    }
+}

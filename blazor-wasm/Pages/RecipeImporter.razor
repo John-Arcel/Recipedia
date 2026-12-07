@@ -1,0 +1,149 @@
+@page "/recipes/import"
+@inject AuthService Auth
+@inject RecipeService Recipes
+@inject NavigationManager Nav
+@inject ToastService Toast
+
+<PageTitle>Import Recipe — Recipedia</PageTitle>
+
+<AuthGuard>
+    <div class="max-w-4xl mx-auto space-y-8 pb-12">
+        <div class="border-b border-sand pb-5">
+            <a href="/my-recipes" class="text-sm text-umber hover:text-charcoal">Back to My Recipes</a>
+            <h1 class="mt-2 font-serif text-3xl font-semibold">Import Recipe from URL</h1>
+            <p class="mt-1.5 text-sm text-umber">Paste a recipe link to extract Schema.org recipe details into an editable preview.</p>
+        </div>
+
+        <div class="bg-white border border-sand rounded-xl p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="url" @bind="_url" placeholder="https://example.com/recipes/..."
+                       class="flex-1 px-3.5 py-2.5 text-sm bg-ivory border border-sand rounded-lg" />
+                <button type="button" @onclick="ExtractAsync" disabled="@_loading"
+                        class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60">
+                    @(_loading ? "Extracting..." : "Extract Recipe")
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="p-4 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta space-y-2">
+                    <p>@_error</p>
+                    <a href="/recipes/new" class="inline-block text-xs font-medium text-charcoal underline">Enter recipe manually instead</a>
+                </div>
+            }
+        </div>
+
+        @if (_draft is not null)
+        {
+            <div class="bg-white border border-sand rounded-xl p-6 space-y-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-serif text-2xl font-semibold">Editable Preview</h2>
+                    <button type="button" @onclick="SaveImportedAsync" disabled="@_saving"
+                            class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg">
+                        @(_saving ? "Saving..." : "Save Recipe")
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-medium mb-1">Title</label>
+                        <input type="text" @bind="_draft.Title" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-medium mb-1">Description</label>
+                        <textarea rows="2" @bind="_draft.Description" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Category</label>
+                        <select @bind="_draft.Category" class="w-full px-3 py-2 text-sm bg-ivory border border-sand rounded-lg">
+                            @foreach (var c in RecipeTaxonomy.Categories) { <option value="@c">@c</option> }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Servings</label>
+                        <input type="number" min="1" @bind="_draft.Servings" class="w-full px-3 py-2 text-sm font-mono bg-ivory border border-sand rounded-lg" />
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-serif text-lg font-semibold mb-2">Extracted Ingredients</h3>
+                    <div class="space-y-2">
+                        @foreach (var ing in _draft.Ingredients)
+                        {
+                            <div class="grid grid-cols-12 gap-2">
+                                <input type="number" step="any" @bind="ing.Quantity" class="col-span-2 px-2 py-1.5 text-sm font-mono bg-ivory border border-sand rounded-lg" />
+                                <input type="text" @bind="ing.Unit" class="col-span-2 px-2 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
+                                <input type="text" @bind="ing.IngredientName" class="col-span-8 px-2.5 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="font-serif text-lg font-semibold mb-2">Extracted Steps</h3>
+                    <div class="space-y-2">
+                        @foreach (var step in _draft.Steps)
+                        {
+                            <textarea rows="2" @bind="step.Instruction" class="w-full px-3 py-2 text-sm bg-ivory border border-sand rounded-lg"></textarea>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</AuthGuard>
+
+@code {
+    private string _url = string.Empty;
+    private ImportedRecipeDraft? _draft;
+    private string? _error;
+    private bool _loading;
+    private bool _saving;
+
+    private async Task ExtractAsync()
+    {
+        _error = null;
+        if (!Uri.TryCreate(_url.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            _error = "Please enter a valid http:// or https:// recipe URL.";
+            return;
+        }
+
+        _loading = true;
+        var (draft, err) = await Recipes.ImportFromUrlAsync(_url);
+        _loading = false;
+
+        if (err is not null || draft is null)
+        {
+            _error = err ?? "Could not extract recipe.";
+            return;
+        }
+        _draft = draft;
+    }
+
+    private async Task SaveImportedAsync()
+    {
+        if (_draft is null) return;
+        _saving = true;
+        var recipe = new Recipe
+        {
+            Title = _draft.Title,
+            Description = _draft.Description,
+            ImageUrl = _draft.ImageUrl,
+            Category = _draft.Category,
+            Difficulty = _draft.Difficulty,
+            PrepTime = _draft.PrepTime,
+            CookTime = _draft.CookTime,
+            Servings = _draft.Servings,
+            Calories = _draft.Calories,
+            SourceUrl = _draft.SourceUrl,
+            Ingredients = _draft.Ingredients,
+            Steps = _draft.Steps
+        };
+        var saved = await Recipes.SaveRecipeAsync(recipe, isUpdate: false);
+        _saving = false;
+        Toast.ShowSuccess("Imported recipe saved to My Recipes.");
+        Nav.NavigateTo($"/recipes/{saved.Id}");
+    }
+}
