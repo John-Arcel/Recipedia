@@ -1,6 +1,0 @@
-{
-  "name": "Recipedia",
-  "description": "Personal recipe organizer, digital cookbook, and kitchen inventory companion.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
