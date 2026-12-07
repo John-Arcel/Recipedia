@@ -10,25 +10,63 @@
     <div class="max-w-4xl mx-auto space-y-8 pb-12">
         <div class="border-b border-sand pb-5">
             <a href="/my-recipes" class="text-sm text-umber hover:text-charcoal">← Back to My Recipes</a>
-            <h1 class="mt-2 font-serif text-3xl font-semibold">Import Recipe from URL</h1>
-            <p class="mt-1.5 text-sm text-umber">Paste a recipe link to import ingredients and steps.</p>
+            <h1 class="mt-2 font-serif text-3xl font-semibold">Import Recipe</h1>
+            <p class="mt-1.5 text-sm text-umber">Extract ingredients, steps, and timing from a webpage URL or pasted recipe text.</p>
         </div>
 
-        <div class="bg-white border border-sand rounded-xl p-6 space-y-4">
-            <div class="flex flex-col sm:flex-row gap-3">
-                <input type="url" @bind="_url" placeholder="https://example.com/recipes/..."
-                       class="flex-1 px-3.5 py-2.5 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive" />
-                <button type="button" @onclick="ExtractAsync" disabled="@_loading"
-                        class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60 shadow-sm">
-                    @(_loading ? "Extracting..." : "Extract Recipe")
+        <div class="bg-white border border-sand rounded-xl p-6 space-y-5">
+            <div class="flex flex-wrap gap-2 border-b border-sand pb-4">
+                <button type="button" @onclick='() => SetMode("url")'
+                        class="px-4 py-2 text-sm font-medium rounded-lg @(_mode == "url" ? "bg-charcoal text-white" : "bg-cream text-umber hover:text-charcoal")">
+                    From Website URL
+                </button>
+                <button type="button" @onclick='() => SetMode("text")'
+                        class="px-4 py-2 text-sm font-medium rounded-lg @(_mode == "text" ? "bg-charcoal text-white" : "bg-cream text-umber hover:text-charcoal")">
+                    Paste Recipe Text / HTML
                 </button>
             </div>
 
+            @if (_mode == "url")
+            {
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" @bind="_url" placeholder="https://example.com/recipes/..."
+                           class="flex-1 px-3.5 py-2.5 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive" />
+                    <button type="button" @onclick="ExtractAsync" disabled="@_loading"
+                            class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60 shadow-sm shrink-0">
+                        @(_loading ? "Extracting..." : "Extract Recipe")
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="space-y-3">
+                    <textarea rows="8" @bind="_rawText"
+                              placeholder="Paste recipe text (Title, Ingredients:, Instructions:) or page HTML source..."
+                              class="w-full px-3.5 py-2.5 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive"></textarea>
+                    <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                        <input type="text" @bind="_url" placeholder="Optional source URL"
+                               class="flex-1 px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive" />
+                        <button type="button" @onclick="ParsePastedAsync"
+                                class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg shadow-sm shrink-0">
+                            Parse Recipe
+                        </button>
+                    </div>
+                </div>
+            }
+
             @if (!string.IsNullOrWhiteSpace(_error))
             {
-                <div class="p-4 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta space-y-2 animate-modal-enter">
+                <div class="p-4 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta space-y-2.5 animate-modal-enter">
                     <p>@_error</p>
-                    <a href="/recipes/new" class="inline-block text-xs font-medium text-charcoal underline">Enter recipe manually instead</a>
+                    <div class="flex flex-wrap gap-4">
+                        @if (_mode == "url")
+                        {
+                            <button type="button" @onclick='() => SetMode("text")' class="text-xs font-medium text-charcoal underline">
+                                Switch to Paste Recipe Text / HTML
+                            </button>
+                        }
+                        <a href="/recipes/new" class="text-xs font-medium text-charcoal underline">Enter recipe manually</a>
+                    </div>
                 </div>
             }
         </div>
@@ -36,17 +74,34 @@
         @if (_draft is not null)
         {
             <div class="bg-white border border-sand rounded-xl p-6 space-y-6 animate-page-enter">
-                <div class="flex items-center justify-between gap-4">
-                    <h2 class="font-serif text-2xl font-semibold">Preview</h2>
+                <div class="flex items-center justify-between gap-4 border-b border-sand pb-4">
+                    <h2 class="font-serif text-2xl font-semibold">Preview &amp; Edit</h2>
                     <button type="button" @onclick="SaveImportedAsync" disabled="@_saving"
                             class="px-5 py-2.5 text-sm font-medium text-white bg-olive hover:bg-olive-hover rounded-lg disabled:opacity-60 shadow-sm">
                         @(_saving ? "Saving..." : "Save Recipe")
                     </button>
                 </div>
 
+                @if (_draft.ExtractionWarnings.Count > 0)
+                {
+                    <div class="p-4 rounded-lg bg-cream border border-sand text-sm text-umber space-y-1">
+                        @foreach (var warning in _draft.ExtractionWarnings)
+                        {
+                            <p>• @warning</p>
+                        }
+                    </div>
+                }
+
                 @if (!string.IsNullOrWhiteSpace(_saveError))
                 {
                     <div class="px-4 py-3 rounded-lg bg-terracotta/10 border border-terracotta/30 text-sm text-terracotta">@_saveError</div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_draft.ImageUrl))
+                {
+                    <div class="aspect-[16/9] max-h-60 w-full rounded-xl overflow-hidden border border-sand bg-cream">
+                        <img src="@_draft.ImageUrl" alt="@_draft.Title" class="w-full h-full object-cover" />
+                    </div>
                 }
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -57,6 +112,10 @@
                     <div class="sm:col-span-3">
                         <label class="block text-sm font-medium mb-1">Description</label>
                         <textarea rows="2" @bind="_draft.Description" class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive"></textarea>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-sm font-medium mb-1">Image URL</label>
+                        <input type="url" @bind="_draft.ImageUrl" placeholder="https://..." class="w-full px-3.5 py-2 text-sm bg-ivory border border-sand rounded-lg focus:outline-none focus:border-olive" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium mb-1">Category</label>
@@ -74,12 +133,29 @@
                         <label class="block text-sm font-medium mb-1">Servings</label>
                         <input type="number" min="1" @bind="_draft.Servings" class="w-full px-3 py-2 text-sm font-mono bg-ivory border border-sand rounded-lg" />
                     </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Prep Time (min)</label>
+                        <input type="number" min="0" @bind="_draft.PrepTime" class="w-full px-3 py-2 text-sm font-mono bg-ivory border border-sand rounded-lg" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Cook Time (min)</label>
+                        <input type="number" min="0" @bind="_draft.CookTime" class="w-full px-3 py-2 text-sm font-mono bg-ivory border border-sand rounded-lg" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Calories (optional)</label>
+                        <input type="number" min="0" @bind="_draft.Calories" class="w-full px-3 py-2 text-sm font-mono bg-ivory border border-sand rounded-lg" />
+                    </div>
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <h3 class="font-serif text-lg font-semibold">Ingredients</h3>
                         <button type="button" @onclick="() => _draft.Ingredients.Add(new RecipeIngredient())" class="px-3 py-1 text-xs font-medium bg-cream hover:bg-sand rounded-lg">+ Add</button>
+                    </div>
+                    <div class="grid grid-cols-12 gap-2 text-xs text-umber mb-1.5 px-0.5">
+                        <span class="col-span-2">Qty</span>
+                        <span class="col-span-2">Unit</span>
+                        <span class="col-span-7">Ingredient</span>
                     </div>
                     <div class="space-y-2">
                         @for (int i = 0; i < _draft.Ingredients.Count; i++)
@@ -88,8 +164,8 @@
                             var ing = _draft.Ingredients[idx];
                             <div class="grid grid-cols-12 gap-2 items-center">
                                 <input type="number" step="any" min="0" @bind="ing.Quantity" class="col-span-2 px-2 py-1.5 text-sm font-mono bg-ivory border border-sand rounded-lg" />
-                                <input type="text" @bind="ing.Unit" class="col-span-2 px-2 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
-                                <input type="text" @bind="ing.IngredientName" class="col-span-7 px-2.5 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
+                                <input type="text" @bind="ing.Unit" placeholder="unit" class="col-span-2 px-2 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
+                                <input type="text" @bind="ing.IngredientName" placeholder="e.g., olive oil" class="col-span-7 px-2.5 py-1.5 text-sm bg-ivory border border-sand rounded-lg" />
                                 <button type="button" @onclick="() => RemoveDraftIng(idx)" class="col-span-1 text-xs text-terracotta hover:underline">×</button>
                             </div>
                         }
@@ -101,13 +177,14 @@
                         <h3 class="font-serif text-lg font-semibold">Steps</h3>
                         <button type="button" @onclick="() => _draft.Steps.Add(new RecipeStep { StepNumber = _draft.Steps.Count + 1 })" class="px-3 py-1 text-xs font-medium bg-cream hover:bg-sand rounded-lg">+ Add</button>
                     </div>
-                    <div class="space-y-2">
+                    <div class="space-y-2.5">
                         @for (int i = 0; i < _draft.Steps.Count; i++)
                         {
                             var idx = i;
                             var step = _draft.Steps[idx];
-                            <div class="flex items-start gap-2">
-                                <textarea rows="2" @bind="step.Instruction" class="flex-1 px-3 py-2 text-sm bg-ivory border border-sand rounded-lg"></textarea>
+                            <div class="flex items-start gap-2.5">
+                                <span class="pt-2 font-mono text-xs text-umber w-6 shrink-0">@((idx + 1).ToString("00")).</span>
+                                <textarea rows="2" @bind="step.Instruction" placeholder="Describe this preparation step..." class="flex-1 px-3 py-2 text-sm bg-ivory border border-sand rounded-lg"></textarea>
                                 <button type="button" @onclick="() => RemoveDraftStep(idx)" class="px-2 py-2 text-xs text-terracotta hover:underline">×</button>
                             </div>
                         }
@@ -119,18 +196,39 @@
 </AuthGuard>
 
 @code {
+    private string _mode = "url";
     private string _url = string.Empty;
+    private string _rawText = string.Empty;
     private ImportedRecipeDraft? _draft;
     private string? _error;
     private string? _saveError;
     private bool _loading;
     private bool _saving;
 
+    private void SetMode(string mode)
+    {
+        _mode = mode;
+        _error = null;
+    }
+
     private async Task ExtractAsync()
     {
         _error = null;
         _saveError = null;
-        if (!Uri.TryCreate(_url.Trim(), UriKind.Absolute, out var uri) ||
+        var candidate = _url.Trim();
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            _error = "Please enter a recipe URL.";
+            return;
+        }
+        if (!candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = "https://" + candidate;
+            _url = candidate;
+        }
+
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             _error = "Please enter a valid http:// or https:// recipe URL.";
@@ -140,7 +238,7 @@
         _loading = true;
         try
         {
-            var (draft, err) = await Recipes.ImportFromUrlAsync(_url);
+            var (draft, err) = await Recipes.ImportFromUrlAsync(candidate);
             if (err is not null || draft is null)
             {
                 _error = err ?? "Could not extract recipe.";
@@ -155,6 +253,20 @@
         finally
         {
             _loading = false;
+        }
+    }
+
+    private void ParsePastedAsync()
+    {
+        _error = null;
+        _saveError = null;
+        try
+        {
+            _draft = Recipes.ParseRecipeFromTextOrHtml(_rawText, _url);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
         }
     }
 
